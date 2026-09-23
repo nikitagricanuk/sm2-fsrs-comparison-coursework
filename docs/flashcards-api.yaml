@@ -1,0 +1,921 @@
+openapi: 3.0.3
+info:
+  title: Flashcards API
+  description: >
+    API for a flashcards learning platform. Teachers teach disciplines and create
+    flashcard decks under those disciplines. Students belong to groups, and each
+    group studies one or more disciplines. Decks contain flashcards.
+  version: 1.0.0
+
+servers:
+  - url: https://api.example.com/v1
+
+tags:
+  - name: Teachers
+  - name: Students
+  - name: Groups
+  - name: Disciplines
+  - name: Decks
+  - name: Flashcards
+  - name: Auth
+
+paths:
+  # ---------- Auth ----------
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new user (teacher or student)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in and receive an access token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ---------- Teachers ----------
+  /teachers:
+    get:
+      tags: [Teachers]
+      summary: List teachers
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+      responses:
+        '200':
+          description: A page of teachers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeacherList'
+
+  /teachers/{teacherId}:
+    get:
+      tags: [Teachers]
+      summary: Get a teacher by ID
+      parameters:
+        - $ref: '#/components/parameters/TeacherId'
+      responses:
+        '200':
+          description: Teacher found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Teacher'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /teachers/{teacherId}/disciplines:
+    get:
+      tags: [Teachers]
+      summary: List disciplines taught by a teacher
+      parameters:
+        - $ref: '#/components/parameters/TeacherId'
+      responses:
+        '200':
+          description: Disciplines taught by this teacher
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Discipline'
+
+  # ---------- Students ----------
+  /students:
+    get:
+      tags: [Students]
+      summary: List students
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+        - name: groupId
+          in: query
+          schema:
+            type: string
+            format: uuid
+          description: Filter students by group
+      responses:
+        '200':
+          description: A page of students
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentList'
+
+  /students/{studentId}:
+    get:
+      tags: [Students]
+      summary: Get a student by ID
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+      responses:
+        '200':
+          description: Student found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ---------- Groups ----------
+  /groups:
+    get:
+      tags: [Groups]
+      summary: List groups
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+      responses:
+        '200':
+          description: A page of groups
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupList'
+    post:
+      tags: [Groups]
+      summary: Create a group
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupCreate'
+      responses:
+        '201':
+          description: Group created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+
+  /groups/{groupId}:
+    get:
+      tags: [Groups]
+      summary: Get a group by ID
+      parameters:
+        - $ref: '#/components/parameters/GroupId'
+      responses:
+        '200':
+          description: Group found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Groups]
+      summary: Update a group
+      parameters:
+        - $ref: '#/components/parameters/GroupId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupUpdate'
+      responses:
+        '200':
+          description: Group updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+    delete:
+      tags: [Groups]
+      summary: Delete a group
+      parameters:
+        - $ref: '#/components/parameters/GroupId'
+      responses:
+        '204':
+          description: Group deleted
+
+  /groups/{groupId}/students:
+    get:
+      tags: [Groups]
+      summary: List students in a group
+      parameters:
+        - $ref: '#/components/parameters/GroupId'
+      responses:
+        '200':
+          description: Students in this group
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Student'
+    post:
+      tags: [Groups]
+      summary: Add a student to a group
+      parameters:
+        - $ref: '#/components/parameters/GroupId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studentId]
+              properties:
+                studentId:
+                  type: string
+                  format: uuid
+      responses:
+        '204':
+          description: Student added to group
+
+  /groups/{groupId}/students/{studentId}:
+    delete:
+      tags: [Groups]
+      summary: Remove a student from a group
+      parameters:
+        - $ref: '#/components/parameters/GroupId'
+        - $ref: '#/components/parameters/StudentId'
+      responses:
+        '204':
+          description: Student removed from group
+
+  /groups/{groupId}/disciplines:
+    get:
+      tags: [Groups]
+      summary: List disciplines studied by a group
+      parameters:
+        - $ref: '#/components/parameters/GroupId'
+      responses:
+        '200':
+          description: Disciplines this group studies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Discipline'
+    post:
+      tags: [Groups]
+      summary: Assign a discipline to a group
+      parameters:
+        - $ref: '#/components/parameters/GroupId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [disciplineId]
+              properties:
+                disciplineId:
+                  type: string
+                  format: uuid
+      responses:
+        '204':
+          description: Discipline assigned to group
+
+  /groups/{groupId}/disciplines/{disciplineId}:
+    delete:
+      tags: [Groups]
+      summary: Unassign a discipline from a group
+      parameters:
+        - $ref: '#/components/parameters/GroupId'
+        - $ref: '#/components/parameters/DisciplineId'
+      responses:
+        '204':
+          description: Discipline unassigned from group
+
+  # ---------- Disciplines ----------
+  /disciplines:
+    get:
+      tags: [Disciplines]
+      summary: List disciplines
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PageSizeParam'
+        - name: teacherId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: groupId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: A page of disciplines
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisciplineList'
+    post:
+      tags: [Disciplines]
+      summary: Create a discipline
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisciplineCreate'
+      responses:
+        '201':
+          description: Discipline created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Discipline'
+
+  /disciplines/{disciplineId}:
+    get:
+      tags: [Disciplines]
+      summary: Get a discipline by ID
+      parameters:
+        - $ref: '#/components/parameters/DisciplineId'
+      responses:
+        '200':
+          description: Discipline found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Discipline'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Disciplines]
+      summary: Update a discipline
+      parameters:
+        - $ref: '#/components/parameters/DisciplineId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisciplineUpdate'
+      responses:
+        '200':
+          description: Discipline updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Discipline'
+    delete:
+      tags: [Disciplines]
+      summary: Delete a discipline
+      parameters:
+        - $ref: '#/components/parameters/DisciplineId'
+      responses:
+        '204':
+          description: Discipline deleted
+
+  /disciplines/{disciplineId}/decks:
+    get:
+      tags: [Decks]
+      summary: List decks under a discipline
+      parameters:
+        - $ref: '#/components/parameters/DisciplineId'
+      responses:
+        '200':
+          description: Decks under this discipline
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Deck'
+    post:
+      tags: [Decks]
+      summary: Create a deck under a discipline
+      parameters:
+        - $ref: '#/components/parameters/DisciplineId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeckCreate'
+      responses:
+        '201':
+          description: Deck created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deck'
+
+  # ---------- Decks ----------
+  /decks/{deckId}:
+    get:
+      tags: [Decks]
+      summary: Get a deck by ID
+      parameters:
+        - $ref: '#/components/parameters/DeckId'
+      responses:
+        '200':
+          description: Deck found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deck'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Decks]
+      summary: Update a deck
+      parameters:
+        - $ref: '#/components/parameters/DeckId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeckUpdate'
+      responses:
+        '200':
+          description: Deck updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deck'
+    delete:
+      tags: [Decks]
+      summary: Delete a deck
+      parameters:
+        - $ref: '#/components/parameters/DeckId'
+      responses:
+        '204':
+          description: Deck deleted
+
+  /decks/{deckId}/flashcards:
+    get:
+      tags: [Flashcards]
+      summary: List flashcards in a deck
+      parameters:
+        - $ref: '#/components/parameters/DeckId'
+      responses:
+        '200':
+          description: Flashcards in this deck
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Flashcard'
+    post:
+      tags: [Flashcards]
+      summary: Create a flashcard in a deck
+      parameters:
+        - $ref: '#/components/parameters/DeckId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlashcardCreate'
+      responses:
+        '201':
+          description: Flashcard created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flashcard'
+
+  # ---------- Flashcards ----------
+  /flashcards/{flashcardId}:
+    get:
+      tags: [Flashcards]
+      summary: Get a flashcard by ID
+      parameters:
+        - $ref: '#/components/parameters/FlashcardId'
+      responses:
+        '200':
+          description: Flashcard found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flashcard'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Flashcards]
+      summary: Update a flashcard
+      parameters:
+        - $ref: '#/components/parameters/FlashcardId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlashcardUpdate'
+      responses:
+        '200':
+          description: Flashcard updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Flashcard'
+    delete:
+      tags: [Flashcards]
+      summary: Delete a flashcard
+      parameters:
+        - $ref: '#/components/parameters/FlashcardId'
+      responses:
+        '204':
+          description: Flashcard deleted
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    PageParam:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSizeParam:
+      name: pageSize
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    TeacherId:
+      name: teacherId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    StudentId:
+      name: studentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    GroupId:
+      name: groupId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    DisciplineId:
+      name: disciplineId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    DeckId:
+      name: deckId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    FlashcardId:
+      name: flashcardId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Authentication failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+
+    RegisterRequest:
+      type: object
+      required: [email, password, role, fullName]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          minLength: 8
+        role:
+          type: string
+          enum: [teacher, student]
+        fullName:
+          type: string
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+
+    AuthResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        role:
+          type: string
+          enum: [teacher, student]
+        userId:
+          type: string
+          format: uuid
+
+    Teacher:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        createdAt:
+          type: string
+          format: date-time
+
+    TeacherList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Teacher'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+
+    Student:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        groupId:
+          type: string
+          format: uuid
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    StudentList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Student'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+
+    Group:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: ИСТб-24-2
+        createdAt:
+          type: string
+          format: date-time
+
+    GroupCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+
+    GroupUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+
+    GroupList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Group'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+
+    Discipline:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Discrete Mathematics
+        description:
+          type: string
+        teacherId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+
+    DisciplineCreate:
+      type: object
+      required: [name, teacherId]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        teacherId:
+          type: string
+          format: uuid
+
+    DisciplineUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        teacherId:
+          type: string
+          format: uuid
+
+    DisciplineList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Discipline'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+
+    Deck:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          example: Week 1 - Set Theory Basics
+        description:
+          type: string
+        disciplineId:
+          type: string
+          format: uuid
+        cardCount:
+          type: integer
+          readOnly: true
+        createdAt:
+          type: string
+          format: date-time
+
+    DeckCreate:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+
+    DeckUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+
+    Flashcard:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        deckId:
+          type: string
+          format: uuid
+        front:
+          type: string
+          example: What is a bijection?
+        back:
+          type: string
+          example: A function that is both injective and surjective.
+        createdAt:
+          type: string
+          format: date-time
+
+    FlashcardCreate:
+      type: object
+      required: [front, back]
+      properties:
+        front:
+          type: string
+        back:
+          type: string
+
+    FlashcardUpdate:
+      type: object
+      properties:
+        front:
+          type: string
+        back:
+          type: string
+
+security:
+  - bearerAuth: []

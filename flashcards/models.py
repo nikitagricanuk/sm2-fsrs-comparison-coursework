@@ -35,13 +35,14 @@ class Flashcard(models.Model):
 
 
 class Deck(models.Model):
-    title = models.CharField(max_length=100)
+    name = models.CharField(max_length=100)
+    description = models.TextField()
 
     def __str__(self):
         return f'{self.title}'
 
 class Group(models.Model):
-    title = models.CharField(max_length=100)
+    name = models.CharField(max_length=100)
     year = models.SmallIntegerField()
     def __str__(self):
         return f'{self.title}'
@@ -50,7 +51,7 @@ class Group(models.Model):
         verbose_name = 'Student Group'
 
 class Discipline(models.Model):
-    title = models.CharField(max_length=100)
+    name = models.CharField(max_length=100)
     group = models.ForeignKey(Group, on_delete=models.DO_NOTHING)
     teacher = models.ForeignKey(User, on_delete=models.DO_NOTHING)
     def __str__(self):
