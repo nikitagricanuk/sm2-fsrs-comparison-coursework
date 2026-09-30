@@ -1,3 +1,5 @@
+from enum import Enum
+
 from django.contrib.auth.models import User
 from django.db import models
 from django.db.models.signals import post_save
@@ -24,10 +26,28 @@ def on_user_create(sender, instance, created, *args, **kwargs):
     if created:
         Profile.objects.create(user=instance, role=Profile.Role.undefined)
 
+class CardState(Enum):
+    NEW = 0
+    LEARNING = 1
+    REVIEW = 2
+    RELEARNING = 3
+
+    @classmethod
+    def choices(cls):
+        print(tuple((i.name, i.value) for i in cls))
+        return tuple((i.name, i.value) for i in cls)
+
 
 class Flashcard(models.Model):
     front = models.CharField(max_length=100)
     back = models.CharField(max_length=100)
+
+    stability = models.FloatField(default=None)
+    difficulty = models.FloatField(default=None)
+    state = models.IntegerField(default=CardState.NEW, choices=CardState.choices())
+    step = models.IntegerField(default=0)
+    due = models.DateTimeField(default=timezone.now)
+    last_review = models.DateTimeField(default=None)
 
     deck = models.ForeignKey('Deck', on_delete=models.CASCADE, related_name='flashcards')
     created_at = models.DateTimeField(default=timezone.now)
