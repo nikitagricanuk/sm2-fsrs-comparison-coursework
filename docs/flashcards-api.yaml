@@ -66,16 +66,15 @@ paths:
     get:
       tags: [Teachers]
       summary: List teachers
-      parameters:
-        - $ref: '#/components/parameters/PageParam'
-        - $ref: '#/components/parameters/PageSizeParam'
       responses:
         '200':
-          description: A page of teachers
+          description: A list of teachers
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TeacherList'
+                type: array
+                items:
+                  $ref: '#/components/schemas/Teacher'
 
   /teachers/{teacherId}:
     get:
@@ -115,8 +114,6 @@ paths:
       tags: [Students]
       summary: List students
       parameters:
-        - $ref: '#/components/parameters/PageParam'
-        - $ref: '#/components/parameters/PageSizeParam'
         - name: groupId
           in: query
           schema:
@@ -125,11 +122,13 @@ paths:
           description: Filter students by group
       responses:
         '200':
-          description: A page of students
+          description: A list of students
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StudentList'
+                type: array
+                items:
+                  $ref: '#/components/schemas/Student'
 
   /students/{studentId}:
     get:
@@ -152,16 +151,15 @@ paths:
     get:
       tags: [Groups]
       summary: List groups
-      parameters:
-        - $ref: '#/components/parameters/PageParam'
-        - $ref: '#/components/parameters/PageSizeParam'
       responses:
         '200':
-          description: A page of groups
+          description: A list of groups
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GroupList'
+                type: array
+                items:
+                  $ref: '#/components/schemas/Group'
     post:
       tags: [Groups]
       summary: Create a group
@@ -319,8 +317,6 @@ paths:
       tags: [Disciplines]
       summary: List disciplines
       parameters:
-        - $ref: '#/components/parameters/PageParam'
-        - $ref: '#/components/parameters/PageSizeParam'
         - name: teacherId
           in: query
           schema:
@@ -333,11 +329,13 @@ paths:
             format: uuid
       responses:
         '200':
-          description: A page of disciplines
+          description: A list of disciplines
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DisciplineList'
+                type: array
+                items:
+                  $ref: '#/components/schemas/Discipline'
     post:
       tags: [Disciplines]
       summary: Create a discipline
@@ -559,21 +557,6 @@ components:
       bearerFormat: JWT
 
   parameters:
-    PageParam:
-      name: page
-      in: query
-      schema:
-        type: integer
-        minimum: 1
-        default: 1
-    PageSizeParam:
-      name: pageSize
-      in: query
-      schema:
-        type: integer
-        minimum: 1
-        maximum: 100
-        default: 20
     TeacherId:
       name: teacherId
       in: path
@@ -648,7 +631,7 @@ components:
 
     RegisterRequest:
       type: object
-      required: [email, password, role, fullName]
+      required: [email, password, role, firstName, lastName]
       properties:
         email:
           type: string
@@ -660,7 +643,9 @@ components:
         role:
           type: string
           enum: [teacher, student]
-        fullName:
+        firstName:
+          type: string
+        lastName:
           type: string
 
     LoginRequest:
@@ -692,7 +677,9 @@ components:
         id:
           type: string
           format: uuid
-        fullName:
+        firstName:
+          type: string
+        lastName:
           type: string
         email:
           type: string
@@ -701,27 +688,15 @@ components:
           type: string
           format: date-time
 
-    TeacherList:
-      type: object
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/Teacher'
-        total:
-          type: integer
-        page:
-          type: integer
-        pageSize:
-          type: integer
-
     Student:
       type: object
       properties:
         id:
           type: string
           format: uuid
-        fullName:
+        firstName:
+          type: string
+        lastName:
           type: string
         email:
           type: string
@@ -733,20 +708,6 @@ components:
         createdAt:
           type: string
           format: date-time
-
-    StudentList:
-      type: object
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/Student'
-        total:
-          type: integer
-        page:
-          type: integer
-        pageSize:
-          type: integer
 
     Group:
       type: object
@@ -773,20 +734,6 @@ components:
       properties:
         name:
           type: string
-
-    GroupList:
-      type: object
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/Group'
-        total:
-          type: integer
-        page:
-          type: integer
-        pageSize:
-          type: integer
 
     Discipline:
       type: object
@@ -828,20 +775,6 @@ components:
         teacherId:
           type: string
           format: uuid
-
-    DisciplineList:
-      type: object
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/Discipline'
-        total:
-          type: integer
-        page:
-          type: integer
-        pageSize:
-          type: integer
 
     Deck:
       type: object

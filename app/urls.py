@@ -14,11 +14,43 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.urls import path
+from django.http import JsonResponse
+from django.urls import include, path
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
+from rest_framework import routers
+from rest_framework_nested import routers as nrt
 
+
+from flashcards import views
+from flashcards.views import DeckViewSet, FlashcardViewSet, DisciplineViewSet, DisciplineDeckViewSet
+
+router = routers.DefaultRouter()
+router.register(r"decks", DeckViewSet)
+router.register(r"disciplines", DisciplineViewSet)
+decks_router = nrt.NestedSimpleRouter(router, r"disciplines", lookup="discipline")
+decks_router.register(r"decks", DisciplineDeckViewSet, basename="discipline-decks")
+flashcards_router = nrt.NestedSimpleRouter(router, r"decks", lookup="deck")
+flashcards_router.register(r"flashcards", FlashcardViewSet, basename="flashcards")
+ # /decks/{id}/flashcards/
 urlpatterns = [
+    path("", include(router.urls)),
+    path("", include(decks_router.urls)),
+    path("", include(flashcards_router.urls)),
+    path("auth", include("rest_framework.urls", namespace="rest_framework")),
     path('admin/', admin.site.urls),
-] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    path("schema/", SpectacularAPIView.as_view(), name="schema"),
+    path("docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
+    path("redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
+    ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+def not_found(request, exception=None):
+    return JsonResponse({"detail": "Not found."}, status=404)
+
+
+handler404 = not_found
+handler500 = "rest_framework.exceptions.server_error"   # DRF ships this one
+handler400 = "rest_framework.exceptions.bad_request"    # and this one
