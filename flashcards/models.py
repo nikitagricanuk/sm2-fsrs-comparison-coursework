@@ -53,7 +53,7 @@ class SuperMemoParameters(models.Model):
 
     n = models.SmallIntegerField(default=0)
     ef = models.FloatField(default=2.5)
-    I = models.SmallIntegerField(default=0)
+    interval = models.SmallIntegerField(default=0)
     due = models.DateTimeField(default=timezone.now)
 
 class FSRSParameters(models.Model):
