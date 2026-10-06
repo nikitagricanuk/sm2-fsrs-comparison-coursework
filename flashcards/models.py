@@ -42,18 +42,29 @@ class Flashcard(models.Model):
     front = models.CharField(max_length=100)
     back = models.CharField(max_length=100)
 
+    deck = models.ForeignKey('Deck', on_delete=models.CASCADE, related_name='flashcards')
+    created_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return f'{self.front} {self.back}'
+
+class SuperMemoParameters(models.Model):
+    card = models.ForeignKey('Flashcard', on_delete=models.CASCADE, related_name='parameters_sm')
+
+    n = models.SmallIntegerField(default=0)
+    ef = models.FloatField(default=2.5)
+    I = models.SmallIntegerField(default=0)
+    due = models.DateTimeField(default=timezone.now)
+
+class FSRSParameters(models.Model):
+    card = models.ForeignKey('Flashcard', on_delete=models.CASCADE, related_name='parameters_fsrs')
+
     stability = models.FloatField(default=None)
     difficulty = models.FloatField(default=None)
     state = models.IntegerField(default=CardState.NEW, choices=CardState.choices())
     step = models.IntegerField(default=0)
     due = models.DateTimeField(default=timezone.now)
     last_review = models.DateTimeField(default=None)
-
-    deck = models.ForeignKey('Deck', on_delete=models.CASCADE, related_name='flashcards')
-    created_at = models.DateTimeField(default=timezone.now)
-
-    def __str__(self):
-        return f'{self.front} {self.back}'
 
 
 class Deck(models.Model):
