@@ -1,4 +1,5 @@
 import json
+import random
 from enum import Enum
 
 from django.contrib.auth.models import User
@@ -6,7 +7,8 @@ from django.db import models
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.utils import timezone
-from fsrs import Card
+from fsrs import Card as FSRSCard, Rating
+from sm_2 import Card as SM2Card
 
 
 # Create your models here.
@@ -19,6 +21,12 @@ class Profile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, null=True, blank=True)
     role = models.IntegerField(choices=Role, default=Role.undefined)
 
+    class UseSRS(models.IntegerChoices):
+        sm2 = 1
+        fsrs = 2
+
+    srs = models.IntegerField(choices=UseSRS, null=True, blank=True)
+
     def __str__(self):
         return f'{self.user} ({self.get_role_display()})'
 
@@ -26,7 +34,9 @@ class Profile(models.Model):
 @receiver(post_save, sender=User)
 def on_user_create(sender, instance, created, *args, **kwargs):
     if created:
-        Profile.objects.create(user=instance, role=Profile.Role.undefined)
+        Profile.objects.create(user=instance,
+                               role=Profile.Role.undefined,
+                               srs=random.choice(list(Profile.UseSRS)))
 
 class CardState(Enum):
     NEW = 0
@@ -45,38 +55,39 @@ class Flashcard(models.Model):
     back = models.CharField(max_length=100)
 
     card_data_fsrs = models.JSONField(default=dict)
+    card_data_sm2 = models.JSONField(default=dict)
 
     deck = models.ForeignKey('Deck', on_delete=models.CASCADE, related_name='flashcards')
     created_at = models.DateTimeField(default=timezone.now)
 
     def get_fsrs_card(self):
-        if self.card_data:
-            return Card.from_json(json.dumps(self.card_data_fsrs))
-        return Card()
+        if self.card_data_fsrs:
+            return FSRSCard.from_json(json.dumps(self.card_data_fsrs))
+        return FSRSCard()
 
     def set_fsrs_card(self, card):
         self.card_data_fsrs = json.loads(card.to_json())
     def __str__(self):
         return f'{self.front} {self.back}'
 
-class SuperMemoParameters(models.Model):
-    card = models.ForeignKey('Flashcard', on_delete=models.CASCADE, related_name='parameters_sm')
+    def get_sm2_card(self):
+        if self.card_data_sm2:
+            return SM2Card.from_dict(self.card_data_sm2)
+        return SM2Card(card_id=self.pk)
 
-    n = models.SmallIntegerField(default=0)
-    ef = models.FloatField(default=2.5)
-    interval = models.SmallIntegerField(default=0)
-    due = models.DateTimeField(default=timezone.now)
+    def set_sm2_card(self, card):
+        self.card_data_sm2 = card.to_dict()
 
-class FSRSParameters(models.Model):
-    card = models.ForeignKey('Flashcard', on_delete=models.CASCADE, related_name='parameters_fsrs')
+class ReviewLog(models.Model):
+    card = models.ForeignKey(Flashcard, on_delete=models.CASCADE, related_name="reviews")
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    algorithm = models.IntegerField(choices=Profile.UseSRS)
+    rating = models.SmallIntegerField(choices=[(r.value, r.name) for r in Rating])
+    reviewed_at = models.DateTimeField(default=timezone.now)
+    log_data = models.JSONField(default=dict)
 
-    stability = models.FloatField(default=None)
-    difficulty = models.FloatField(default=None)
-    state = models.IntegerField(default=CardState.NEW, choices=CardState.choices())
-    step = models.IntegerField(default=0)
-    due = models.DateTimeField(default=timezone.now)
-    last_review = models.DateTimeField(default=None)
-
+    def __str__(self):
+        return f'{self.user} ({self.algorithm})'
 
 class Deck(models.Model):
     title = models.CharField(max_length=100)
