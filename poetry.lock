@@ -576,6 +576,17 @@ files = [
 ]
 
 [[package]]
+name = "sm-2"
+version = "0.3.0"
+description = "SM-2 spaced repetition scheduler"
+optional = false
+python-versions = ">=3.10"
+files = [
+    {file = "sm_2-0.3.0-py3-none-any.whl", hash = "sha256:031864c89dad9c681786016ff616df1cdb6826f9a5b3ac98fcece95c424c4333"},
+    {file = "sm_2-0.3.0.tar.gz", hash = "sha256:35943918a81720b18ae90bde712b812429c6afe967d1d171462aa239baa46d50"},
+]
+
+[[package]]
 name = "sqlparse"
 version = "0.6.0"
 description = "A non-validating SQL parser."
@@ -651,4 +662,4 @@ brotli = ["brotli"]
 [metadata]
 lock-version = "2.0"
 python-versions = "^3.14"
-content-hash = "eb442bd0d373457521f9e28d90db942c845fedc45baf0ce0a08058e35a3708fc"
+content-hash = "03ec50b2a5bed555fe4284fa75c8a7065401614ed89cb4e4770c42ab7138155c"

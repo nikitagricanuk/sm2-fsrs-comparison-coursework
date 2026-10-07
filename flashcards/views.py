@@ -1,11 +1,12 @@
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
-from fsrs import Scheduler, Rating
+from fsrs import Scheduler as FSRSScheduler, Rating
+from sm_2 import Scheduler as SM2Scheduler
 from rest_framework import viewsets, permissions, mixins
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from flashcards.models import Deck, Flashcard, Discipline, Group
+from flashcards.models import Deck, Flashcard, Discipline, Group, Profile, ReviewLog
 from flashcards.serialisers import DeckSerializer, FlashcardSerializer, DisciplineSerializer, ReviewSerializer, \
     GroupSerializer
 
@@ -15,6 +16,9 @@ RATING_MAP = {
         "good": Rating.Good,
         "easy": Rating.Easy,
     }
+
+# SM-2 uses a 0-5 quality scale; <3 is a lapse
+SM2_QUALITY = {Rating.Again: 1, Rating.Hard: 3, Rating.Good: 4, Rating.Easy: 5}
 
 # CRUD on cards
 class FlashcardViewSet(viewsets.ModelViewSet):
@@ -42,7 +46,7 @@ class ReviewViewSet(viewsets.GenericViewSet):
         return Response(FlashcardSerializer(flashcard).data)
 
     @extend_schema(request=ReviewSerializer, responses={204: None})
-    @action(detail=False, methods=["post"], url_path="review")
+    @action(detail=True, methods=["post"], url_path="review")
     def review(self, request, card_pk=None):
         serializer = ReviewSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)  # returns 400 on a bad value
@@ -51,9 +55,21 @@ class ReviewViewSet(viewsets.GenericViewSet):
         flashcard = get_object_or_404(Flashcard, pk=card_pk)
         if flashcard is None:
             return Response(status=204)
-        card = flashcard.get_fsrs_card()
-        card, review_log = Scheduler().review_card(card, rating)
-        flashcard.set_fsrs_card(card)
+        if request.user.profile.srs == Profile.UseSRS.fsrs:
+            card = flashcard.get_fsrs_card()
+            card, review_log = FSRSScheduler().review_card(card, rating)
+            flashcard.set_fsrs_card(card)
+        else:
+            card = flashcard.get_sm2_card()
+            card, review_log = SM2Scheduler.review_card(card, SM2_QUALITY[rating])
+            flashcard.set_sm2_card(card)
+        ReviewLog.objects.create(
+            card=flashcard,
+            user=request.user,
+            algorithm=request.user.profile.srs,
+            rating=rating.value,
+            log_data=review_log.to_dict(),
+        )
         flashcard.save()
         return Response(status=204)
 
