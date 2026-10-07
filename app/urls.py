@@ -26,15 +26,18 @@ from rest_framework_nested import routers as nrt
 
 
 from flashcards import views
-from flashcards.views import DeckViewSet, FlashcardViewSet, DisciplineViewSet, DisciplineDeckViewSet
+from flashcards.views import DeckViewSet, FlashcardViewSet, DisciplineViewSet, DisciplineDeckViewSet, GroupViewSet, \
+    ReviewViewSet
 
 router = routers.DefaultRouter()
 router.register(r"decks", DeckViewSet)
 router.register(r"disciplines", DisciplineViewSet)
+router.register(r"flashcards", ReviewViewSet, basename="flashcards")
 decks_router = nrt.NestedSimpleRouter(router, r"disciplines", lookup="discipline")
 decks_router.register(r"decks", DisciplineDeckViewSet, basename="discipline-decks")
 flashcards_router = nrt.NestedSimpleRouter(router, r"decks", lookup="deck")
 flashcards_router.register(r"flashcards", FlashcardViewSet, basename="flashcards")
+router.register(r"groups", GroupViewSet)
  # /decks/{id}/flashcards/
 urlpatterns = [
     path("", include(router.urls)),

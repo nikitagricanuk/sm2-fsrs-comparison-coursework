@@ -31,3 +31,6 @@ class UserSerializer(serializers.ModelSerializer):
         model = Profile
         fields = ["id", "username", "email", "first_name", "last_name", "created_at"]
         read_only_fields = ["created_at"]
+
+class ReviewSerializer(serializers.Serializer):
+    rating = serializers.ChoiceField(choices=["again", "hard", "good", "easy"])

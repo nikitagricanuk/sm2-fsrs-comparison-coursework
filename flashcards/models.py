@@ -1,3 +1,4 @@
+import json
 from enum import Enum
 
 from django.contrib.auth.models import User
@@ -5,6 +6,7 @@ from django.db import models
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.utils import timezone
+from fsrs import Card
 
 
 # Create your models here.
@@ -42,9 +44,18 @@ class Flashcard(models.Model):
     front = models.CharField(max_length=100)
     back = models.CharField(max_length=100)
 
+    card_data_fsrs = models.JSONField(default=dict)
+
     deck = models.ForeignKey('Deck', on_delete=models.CASCADE, related_name='flashcards')
     created_at = models.DateTimeField(default=timezone.now)
 
+    def get_fsrs_card(self):
+        if self.card_data:
+            return Card.from_json(json.dumps(self.card_data_fsrs))
+        return Card()
+
+    def set_fsrs_card(self, card):
+        self.card_data_fsrs = json.loads(card.to_json())
     def __str__(self):
         return f'{self.front} {self.back}'
 
