@@ -33,10 +33,6 @@ class FlashcardViewSet(viewsets.ModelViewSet):
         deck = get_object_or_404(Deck, pk=self.kwargs["deck_pk"])
         serializer.save(deck=deck)
 
-class ReviewViewSet(viewsets.GenericViewSet):
-    serializer_class = FlashcardSerializer
-    permission_classes = [permissions.IsAuthenticated]
-
     @action(detail=False, methods=["get"], url_path="get-random")
     def get_random(self, request, deck_pk=None):
         deck = get_object_or_404(Deck, pk=deck_pk)
@@ -45,16 +41,18 @@ class ReviewViewSet(viewsets.GenericViewSet):
             return Response(status=204)  # empty deck
         return Response(FlashcardSerializer(flashcard).data)
 
-    @extend_schema(request=ReviewSerializer, responses={204: None})
+class ReviewViewSet(viewsets.GenericViewSet):
+    serializer_class = ReviewSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
     @action(detail=True, methods=["post"], url_path="review")
-    def review(self, request, card_pk=None):
-        serializer = ReviewSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)  # returns 400 on a bad value
+    def review(self, request, pk=None):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
         rating = RATING_MAP[serializer.validated_data["rating"]]
 
-        flashcard = get_object_or_404(Flashcard, pk=card_pk)
-        if flashcard is None:
-            return Response(status=204)
+        flashcard = self.get_object()
+
         if request.user.profile.srs == Profile.UseSRS.fsrs:
             card = flashcard.get_fsrs_card()
             card, review_log = FSRSScheduler().review_card(card, rating)
