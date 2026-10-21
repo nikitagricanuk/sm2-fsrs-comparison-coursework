@@ -1,11 +1,14 @@
-<script setup lang="ts"></script>
+<script setup lang="ts">
+import AppSidebar from './components/AppSidebar.vue'
+</script>
 
 <template>
-  <h1>You did it!</h1>
-  <p>
-    Visit <a href="https://vuejs.org/" target="_blank" rel="noopener">vuejs.org</a> to read the
-    documentation
-  </p>
+  <!-- Routes with meta.bare (login) render full screen, without the sidebar -->
+  <RouterView v-if="$route.meta.bare" />
+  <div v-else class="app-shell">
+    <AppSidebar />
+    <main class="app-main">
+      <RouterView />
+    </main>
+  </div>
 </template>
-
-<style scoped></style>

@@ -2,7 +2,24 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  routes: [],
+  routes: [
+    { path: '/login', name: 'login', component: () => import('../views/LoginView.vue'), meta: { bare: true } },
+
+    // student
+    { path: '/', name: 'dashboard', component: () => import('../views/StudentDashboardView.vue') },
+    { path: '/study/:deckId?', name: 'study', component: () => import('../views/StudyView.vue'), meta: { bare: true } },
+    { path: '/progress', name: 'progress', component: () => import('../views/ProgressView.vue') },
+
+    // teacher / manage
+    { path: '/disciplines', name: 'disciplines', component: () => import('../views/DisciplinesView.vue') },
+    { path: '/groups', name: 'groups', component: () => import('../views/GroupsView.vue') },
+    { path: '/decks', name: 'decks', component: () => import('../views/DecksView.vue') },
+    { path: '/decks/:id', name: 'deck', component: () => import('../views/DeckDetailView.vue') },
+    { path: '/reviews', name: 'reviews', component: () => import('../views/ReviewLogsView.vue') },
+
+    // research
+    { path: '/analytics', name: 'analytics', component: () => import('../views/AnalyticsView.vue') },
+  ],
 })
 
 export default router

@@ -35,6 +35,13 @@ services:
       db:
         condition: service_healthy
 
+  frontend:
+    build: ./client
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      - web
+
 volumes:
   postgres_data:
   media:
