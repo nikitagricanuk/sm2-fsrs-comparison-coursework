@@ -1,9 +1,28 @@
 <script setup lang="ts">
-// Expects in scope:
-//   username: string, password: string   (v-model)
-//   error: string | null
-//   loading: boolean
-//   login(): void
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import useProfileStore from '@/stores/profileStore'
+
+const profileStore = useProfileStore()
+const router = useRouter()
+
+const username = ref('')
+const password = ref('')
+const error = ref<string | null>(null)
+const loading = ref(false)
+
+async function login() {
+  loading.value = true
+  error.value = null
+  try {
+    await profileStore.login(username.value, password.value)
+    router.push('/')
+  } catch {
+    error.value = 'Wrong username or password'  // backend answered 403
+  } finally {
+    loading.value = false
+  }
+}
 </script>
 
 <template>

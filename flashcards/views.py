@@ -10,6 +10,44 @@ from flashcards.models import Deck, Flashcard, Discipline, Group, Profile, Revie
 from flashcards.serialisers import DeckSerializer, FlashcardSerializer, DisciplineSerializer, ReviewSerializer, \
     GroupSerializer
 
+from django.contrib.auth import authenticate
+from django.contrib.auth import login as django_login
+from django.contrib.auth import logout as django_logout
+from django.contrib.auth.models import User
+
+
+class ProfileViewSet(viewsets.GenericViewSet):
+    queryset = User.objects.all()
+
+    @action(detail=False, url_path="me", methods=["GET"])
+    def me(self, request, *args, **kwargs):
+        data = {
+            "is_authenticated": request.user.is_authenticated,
+        }
+        if request.user.is_authenticated:
+            data.update({
+                "username": request.user.username,
+                "id": request.user.id,
+                "role": request.user.profile.role,
+                "is_superuser": request.user.is_superuser,
+            })
+        return Response(data)
+
+    @action(detail=False, url_path="login", methods=["POST"])
+    def login(self, request, *args, **kwargs):
+        user = authenticate(request,
+                            username=request.data.get("username"),
+                            password=request.data.get("password"))
+        if user:
+            django_login(request, user)
+            return Response({"success": True})
+        return Response({"success": False}, status=403)
+
+    @action(detail=False, url_path="logout", methods=["POST"])
+    def logout(self, request, *args, **kwargs):
+        django_logout(request)
+        return Response({})
+
 RATING_MAP = {
         "again": Rating.Again,
         "hard": Rating.Hard,

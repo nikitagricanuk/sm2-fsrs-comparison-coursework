@@ -38,12 +38,12 @@ decks_router.register(r"decks", DisciplineDeckViewSet, basename="discipline-deck
 flashcards_router = nrt.NestedSimpleRouter(router, r"decks", lookup="deck")
 flashcards_router.register(r"flashcards", FlashcardViewSet, basename="flashcards")
 router.register(r"groups", GroupViewSet)
+router.register(r"profile", ProfileViewSet, basename="profile")
  # /decks/{id}/flashcards/
 urlpatterns = [
-    path("", include(router.urls)),
-    path("", include(decks_router.urls)),
-    path("", include(flashcards_router.urls)),
-    path("auth", include("rest_framework.urls", namespace="rest_framework")),
+    path("api/", include(router.urls)),
+    path("api/", include(decks_router.urls)),
+    path("api/", include(flashcards_router.urls)),
     path('admin/', admin.site.urls),
     path("schema/", SpectacularAPIView.as_view(), name="schema"),
     path("docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
