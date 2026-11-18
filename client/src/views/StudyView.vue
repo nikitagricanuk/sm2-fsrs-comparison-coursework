@@ -1,82 +1,20 @@
 <script setup lang="ts">
-// Expects in scope:
-//   deck: { title: string, discipline: string }
-//   queue: { new: number, learning: number, review: number }
-//   position: number, total: number, progress: string   (e.g. "41%")
-//   card: { front: string, back: string, image?: string } | null       (null = session finished)
-//   revealed: boolean
-//   intervals: { again: string, hard: string, good: string, easy: string }   (labels like "<10 min", "4 d")
-//   reveal(): void
-//   rate(rating: 'again' | 'hard' | 'good' | 'easy'): void   -> POST /flashcards/{id}/review
-// Keyboard (Space / 1–4) is up to you.
+// Original markup and script: git commit 8799320, same file path.
+// Expects in scope: nothing at this stage; study sessions are deferred.
 </script>
 
 <template>
-  <div class="study">
-    <header class="study__bar">
-      <RouterLink to="/" class="btn">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-          <path d="M10 3L5 8l5 5" />
-        </svg>
-        End session
-      </RouterLink>
-      <div class="study__deck">
-        <span class="hint">{{ deck.discipline }}</span>
-        <span style="font-size: 16px; font-weight: 600">{{ deck.title }}</span>
-      </div>
-      <div class="study__queue" aria-label="Queue">
-        <span><i class="dot" style="background: var(--muted)" />New <strong class="num">{{ queue.new }}</strong></span>
-        <span><i class="dot" style="background: var(--sm2)" />Learning <strong class="num">{{ queue.learning }}</strong></span>
-        <span><i class="dot" style="background: var(--ok)" />Review <strong class="num">{{ queue.review }}</strong></span>
-      </div>
-    </header>
-
-    <div class="study__progress" role="progressbar" aria-label="Session progress" :aria-valuenow="position" aria-valuemin="0" :aria-valuemax="total">
-      <div :style="{ width: progress }" />
+  <header class="page-header">
+    <div class="page-header__titles">
+      <span class="crumbs"><RouterLink to="/decks">Decks</RouterLink></span>
+      <h1 class="page-title">Study session</h1>
     </div>
+  </header>
+  <section class="card">
+    <p class="muted">Study sessions will be added in a later stage.</p>
+    <div><RouterLink to="/decks" class="btn">Browse decks</RouterLink></div>
+  </section>
 
-    <main v-if="card" class="study__main">
-      <span class="num muted">Card {{ position }} of {{ total }}</span>
-
-      <article class="flashcard">
-        <span class="flashcard__cap">QUESTION</span>
-        <h1 class="flashcard__front">{{ card.front }}</h1>
-        <img v-if="card.image" :src="card.image" alt="" class="flashcard__img">
-        <div v-if="revealed" class="flashcard__answer">
-          <span class="flashcard__cap">ANSWER</span>
-          <p class="flashcard__back">{{ card.back }}</p>
-        </div>
-      </article>
-
-      <button v-if="!revealed" class="btn btn--primary reveal-btn" type="button" @click="reveal">
-        Show answer
-        <kbd>Space</kbd>
-      </button>
-
-      <div v-else class="ratings">
-        <span class="muted" style="text-align: center; font-size: 13px">How well did you recall it?</span>
-        <div class="ratings__row">
-          <button class="rate rate--again" type="button" @click="rate('again')">Again<small>{{ intervals.again }} · 1</small></button>
-          <button class="rate" type="button" @click="rate('hard')">Hard<small>{{ intervals.hard }} · 2</small></button>
-          <button class="rate rate--good" type="button" @click="rate('good')">Good<small>{{ intervals.good }} · 3</small></button>
-          <button class="rate" type="button" @click="rate('easy')">Easy<small>{{ intervals.easy }} · 4</small></button>
-        </div>
-      </div>
-    </main>
-
-    <main v-else class="study__main">
-      <article class="flashcard">
-        <span class="flashcard__cap">SESSION COMPLETE</span>
-        <h1 class="flashcard__front">Nothing left for today</h1>
-        <p class="muted">You reviewed {{ total }} cards.</p>
-      </article>
-      <RouterLink to="/" class="btn btn--primary btn--lg">Back to dashboard</RouterLink>
-    </main>
-
-    <footer class="study__foot">
-      Intervals are computed by the scheduler assigned to your account. Ratings are logged for research.
-    </footer>
-  </div>
 </template>
 
 <style scoped>

@@ -1,14 +1,64 @@
 <script setup lang="ts">
-import BaseModal from '../components/BaseModal.vue'
-import ConfirmDialog from '../components/ConfirmDialog.vue'
-import StatTile from '../components/StatTile.vue'
+  // Original markup and script: git commit 8799320, same file path.
+  import {computed, onBeforeMount, ref, watch} from "vue";
+  import axios from "axios";
 
-// Expects in scope:
-//   groups: { id, name, year, students_count, sm2_count, fsrs_count, created_at }[]
-//   stats: { groups, students, sm2, fsrs }
-//   filters: { name, year }   (v-model)
-//   form: { id?, name, year } | null ; openCreate() ; openEdit(g) ; save() ; closeForm()
-//   toDelete: group | null ; askDelete(g) ; confirmDelete() ; cancelDelete()
+  interface Group {
+    id: number
+    name: string
+    year: number
+    created_at: string
+  }
+
+  const groups = ref<Group[]>([])
+
+  const loading = ref(false)
+  const error = ref<string | null>(null)
+
+  const total = ref(0)
+  const page = ref(1)
+  const pageSize = 10
+
+  const pages = computed(() => {
+    const pagesCount = Math.max(1, Math.ceil(total.value / pageSize))
+
+    return Array.from({ length: pagesCount }, (_, index) => index + 1)
+  })
+
+  function goTo(requestedPage: number) {
+    page.value = requestedPage
+  }
+
+  async function fetchGroups() {
+    loading.value = true
+
+    const r = await axios.get('/api/groups/', {
+      params: {
+        page: page.value,
+      },
+    })
+
+    groups.value = r.data.results
+    total.value = r.data.count
+
+    loading.value = false
+  }
+
+  watch(page, () => {
+    fetchGroups()
+  })
+
+  onBeforeMount(() => {
+    fetchGroups()
+  })
+
+  // Expects in scope (to add in this script; already bound in the template):
+  //   Group: { id: number; name: string; year: number; created_at: string }.
+  //   groups: Group[]; loading: boolean; error: string | null.
+  //   total, page, pageSize: number; pages: number[]; goTo(page): Promise<void>.
+  //   fetchGroups(page?): Promise<void> — GET /api/groups/?page=N; read results and count.
+  //   Call fetchGroups on mount; update groups, total, page, loading, and error after requests.
+
 </script>
 
 <template>
@@ -17,68 +67,36 @@ import StatTile from '../components/StatTile.vue'
       <span class="crumbs">Manage / Groups</span>
       <h1 class="page-title">Student groups</h1>
     </div>
-    <div class="page-header__actions">
-      <button class="btn btn--primary" type="button" @click="openCreate">New group</button>
-    </div>
   </header>
-
-  <section class="stats-grid">
-    <StatTile><template #label>Groups</template>{{ stats.groups }}</StatTile>
-    <StatTile><template #label>Students</template>{{ stats.students }}</StatTile>
-    <StatTile><template #label>On SM-2</template><span class="text-sm2">{{ stats.sm2 }}</span></StatTile>
-    <StatTile><template #label>On FSRS</template><span class="text-fsrs">{{ stats.fsrs }}</span></StatTile>
-  </section>
-
-  <section class="card card--flush">
+  <div v-if="error" class="alert alert--error" role="alert">{{ error }}</div>
+  <section class="card card--flush" :aria-busy="loading">
+    <div class="table-toolbar">
+      <span class="muted">Group list</span>
+      <span class="num muted">{{ groups.length }} of {{ total }} groups</span>
+    </div>
     <div class="table-wrap">
       <table class="table">
-        <thead>
-          <tr>
-            <th>Name</th><th class="right">Year</th><th class="right">Students</th>
-            <th class="right text-sm2">SM-2</th><th class="right text-fsrs">FSRS</th><th>Created</th>
-            <th class="table__actions"><span class="sr-only">Actions</span></th>
-          </tr>
-          <tr class="filter-row">
-            <td><input v-model="filters.name" class="field" type="search" placeholder="Contains…" aria-label="Filter by name"></td>
-            <td><input v-model="filters.year" class="field right" type="number" placeholder="Year" aria-label="Filter by year"></td>
-            <td /><td /><td /><td /><td />
-          </tr>
-        </thead>
+        <thead><tr><th>Name</th><th class="right">Year</th><th>Created</th></tr></thead>
         <tbody>
           <tr v-for="g in groups" :key="g.id">
             <td class="table__title">{{ g.name }}</td>
             <td class="num right">{{ g.year }}</td>
-            <td class="num right">{{ g.students_count }}</td>
-            <td class="num right text-sm2">{{ g.sm2_count }}</td>
-            <td class="num right text-fsrs">{{ g.fsrs_count }}</td>
-            <td class="num muted">{{ g.created_at }}</td>
-            <td class="table__actions">
-              <button class="icon-btn" type="button" aria-label="Edit group" @click="openEdit(g)">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z" /></svg>
-              </button>
-              <button class="icon-btn" type="button" aria-label="Delete group" @click="askDelete(g)">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9" /></svg>
-              </button>
-            </td>
+            <td class="num muted">{{ new Date(g.created_at).toLocaleDateString() }}</td>
           </tr>
-          <tr v-if="!groups.length"><td colspan="7" class="table__empty">No groups yet.</td></tr>
+          <tr v-if="loading"><td colspan="3" class="table__empty" role="status">Loading groups…</td></tr>
+          <tr v-else-if="!error && !groups.length"><td colspan="3" class="table__empty">No groups yet.</td></tr>
+          <tr v-else-if="error && !groups.length"><td colspan="3" class="table__empty">Groups could not be loaded.</td></tr>
         </tbody>
       </table>
     </div>
+    <div class="table-foot">
+      <span class="label label--inline">Rows per page <span class="num">{{ pageSize }}</span></span>
+      <nav class="pager" aria-label="Group pagination">
+        <button class="btn btn--sm" type="button" :disabled="loading || page === 1" @click="goTo(page - 1)">Previous</button>
+        <button v-for="p in pages" :key="p" class="btn btn--sm" :class="{ 'btn--primary': p === page }" type="button" :disabled="loading" :aria-current="p === page ? 'page' : undefined" @click="goTo(p)">{{ p }}</button>
+        <button class="btn btn--sm" type="button" :disabled="loading || page >= pages.length" @click="goTo(page + 1)">Next</button>
+      </nav>
+    </div>
   </section>
 
-  <BaseModal v-if="form" @close="closeForm">
-    <template #title>{{ form.id ? 'Edit group' : 'New group' }}</template>
-    <label class="label">Name<input v-model="form.name" class="input" type="text" maxlength="100" required></label>
-    <label class="label">Year<input v-model="form.year" class="input" type="number" min="2000" max="2100" required></label>
-    <template #footer>
-      <button class="btn" type="button" @click="closeForm">Cancel</button>
-      <button class="btn btn--primary" type="button" @click="save">Save</button>
-    </template>
-  </BaseModal>
-
-  <ConfirmDialog v-if="toDelete" @cancel="cancelDelete" @confirm="confirmDelete">
-    <template #title>Delete “{{ toDelete.name }}”?</template>
-    Students stay, but lose this group and its assigned decks.
-  </ConfirmDialog>
 </template>

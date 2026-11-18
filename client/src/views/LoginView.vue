@@ -1,27 +1,22 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+// Original markup and script: git commit 8799320, same file path.
+// Expects in scope (implemented below): username, password: string; onLoginClick(): Promise<void>.
+// Matches the example: submit credentials through profileStore; no redirect or error/loading UI.
+
 import useProfileStore from '@/stores/profileStore'
+import { ref } from 'vue'
+import {useRouter} from "vue-router";
 
 const profileStore = useProfileStore()
+
 const router = useRouter()
 
 const username = ref('')
 const password = ref('')
-const error = ref<string | null>(null)
-const loading = ref(false)
 
-async function login() {
-  loading.value = true
-  error.value = null
-  try {
-    await profileStore.login(username.value, password.value)
-    router.push('/')
-  } catch {
-    error.value = 'Wrong username or password'  // backend answered 403
-  } finally {
-    loading.value = false
-  }
+async function onLoginClick() {
+  await profileStore.login(username.value, password.value)
+  router.push('/decks')
 }
 </script>
 
@@ -53,7 +48,7 @@ async function login() {
     </section>
 
     <section class="login__form-wrap">
-      <form class="login__form" @submit.prevent="login">
+      <form class="login__form" @submit.prevent.stop="onLoginClick">
         <div style="display: flex; flex-direction: column; gap: 6px">
           <h2 style="font-size: 26px; font-weight: 700">Sign in</h2>
           <p class="muted">Use the account your teacher or admin created.</p>
@@ -69,15 +64,8 @@ async function login() {
           <input v-model="password" class="input input--lg" type="password" autocomplete="current-password" required>
         </label>
 
-        <div v-if="error" class="alert alert--error" role="alert">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="flex: none; margin-top: 1px">
-            <circle cx="8" cy="8" r="6.5" /><path d="M8 4.5v4M8 11v.5" />
-          </svg>
-          {{ error }}
-        </div>
-
-        <button class="btn btn--primary btn--lg btn--block" type="submit" :disabled="loading">
-          {{ loading ? 'Signing in…' : 'Sign in' }}
+        <button class="btn btn--primary btn--lg btn--block" type="submit">
+          Sign in
         </button>
       </form>
     </section>
