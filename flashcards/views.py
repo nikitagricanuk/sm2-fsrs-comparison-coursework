@@ -111,7 +111,8 @@ class ReviewViewSet(viewsets.GenericViewSet):
 
 
 # no create here, delegated to disciplines
-class DeckViewSet(mixins.RetrieveModelMixin,
+class DeckViewSet(mixins.ListModelMixin,
+                  mixins.RetrieveModelMixin,
                   mixins.UpdateModelMixin,
                   mixins.DestroyModelMixin,
                   viewsets.GenericViewSet):
@@ -138,6 +139,9 @@ class DisciplineViewSet(viewsets.ModelViewSet):
     queryset = Discipline.objects.all()
     serializer_class = DisciplineSerializer
     permission_classes = [permissions.IsAuthenticated]
+
+    def perform_create(self, serializer):
+            serializer.save(teacher=self.request.user)
 
 class GroupViewSet(viewsets.ModelViewSet):
     queryset = Group.objects.all()

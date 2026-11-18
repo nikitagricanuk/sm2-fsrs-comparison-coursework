@@ -27,7 +27,7 @@ from rest_framework_nested import routers as nrt
 
 from flashcards import views
 from flashcards.views import DeckViewSet, FlashcardViewSet, DisciplineViewSet, DisciplineDeckViewSet, GroupViewSet, \
-    ReviewViewSet
+    ReviewViewSet, ProfileViewSet
 
 router = routers.DefaultRouter()
 router.register(r"decks", DeckViewSet)

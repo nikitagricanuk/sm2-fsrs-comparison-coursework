@@ -4,6 +4,153 @@ import ConfirmDialog from '../components/ConfirmDialog.vue'
 import ImageLightbox from '../components/ImageLightbox.vue'
 import StatTile from '../components/StatTile.vue'
 import AppToast from '../components/AppToast.vue'
+import useProfileStore from "@/stores/profileStore.ts";
+import {storeToRefs} from "pinia";
+import {computed, ref, onMounted} from "vue";
+
+const profileStore = useProfileStore()
+const { isSuperuser } = storeToRefs(profileStore)
+const user = computed(() => ({ isSuperuser: isSuperuser.value }))
+
+interface Deck {
+  id: number
+  title: string
+  description: string
+  discipline: number
+  created_at: string
+}
+
+interface Discipline {
+    id: number
+    name: string
+  }
+
+interface DeckFilters {
+  owner: number | ''
+  title: string
+  discipline: number | ''
+  minCards: number | ''
+  minReviews: number | ''
+  createdAfter: string
+}
+
+const users = ref<any[]>([])
+const disciplines = ref<Discipline[]>([])
+const decks = ref<Deck[]>([])
+
+const filters = ref<DeckFilters>({
+  owner: '',
+  title: '',
+  discipline: '',
+  minCards: '',
+  minReviews: '',
+  createdAfter: '',
+})
+
+const total = ref<number>(0) // total number of decks
+const page = ref<number>(1)
+const pageSize = 10
+
+const pages = computed(() => {
+  const pageCount = Math.max(1, Math.ceil(total.value / pageSize))
+
+  return Array.from({ length: pageCount }, (_, index) => index + 1)
+})
+
+async function fetchUsers() {
+  const r = await fetch('/api/users')
+  users.value = await r.json()
+  return users.value
+}
+
+async function fetchDisciplines() {
+  const r = await fetch('/api/disciplines/')
+
+  if (!r.ok) {
+    throw new Error(`Could not load disciplines. HTTP status: ${r.status}`)
+  }
+
+  const data = await r.json()
+  disciplines.value = data.results
+  return disciplines.value
+}
+
+async function fetchDecks(requestedPage: number = 1) {
+  const r = await fetch(`/api/decks/?page=${requestedPage}`)
+  if (!r.ok) {
+    throw new Error(`Could not load decks. HTTP status: ${r.status}`)
+  }
+  const data = await r.json()
+  decks.value = data.results
+  total.value = data.count
+  page.value = requestedPage
+  return decks.value
+}
+
+async function goTo(requestedPage: number) {
+  if (
+    requestedPage < 1 ||
+    requestedPage > pages.value.length ||
+    requestedPage === page.value
+  ) {
+    return
+  }
+
+  try {
+    await fetchDecks(requestedPage)
+  } catch (error) {
+    console.error('Changing page failed:', error)
+  }
+}
+
+onMounted(async () => { // when the component loads
+  try {
+    await Promise.all([
+      fetchDecks(),
+      fetchDisciplines(),
+    ])
+  } catch (error) {
+    console.error('Loading decks failed:', error)
+  }
+})
+
+type FilterKey = keyof DeckFilters
+const filterKeys: FilterKey[] = [
+    'owner',
+    'title',
+    'discipline',
+    'minCards',
+    'minReviews',
+    'createdAfter',
+  ]
+
+const filterLabels: Record<FilterKey, string> = {
+    owner: 'Owner',
+    title: 'Title contains',
+    discipline: 'Discipline',
+    minCards: 'Minimum cards',
+    minReviews: 'Minimum reviews',
+    createdAfter: 'Created after',
+}
+
+const activeFilters = computed(() => {
+  return filterKeys
+    .filter(key => filters.value[key] !== '')
+    .map(key => ({
+      key,
+      label: `${filterLabels[key]}: ${filters.value[key]}`,
+    }))
+})
+
+function clearFilter(key: FilterKey) {
+  filters.value[key] = ''
+}
+
+function clearFilters() {
+  for (const key of filterKeys) {
+    clearFilter(key)
+  }
+}
 
 // Expects in scope:
 //   user: { isSuperuser: boolean }

@@ -1,15 +1,72 @@
 <script setup lang="ts">
+import { ref, computed, onBeforeMount } from 'vue'
+import axios from 'axios'
 import BaseModal from '../components/BaseModal.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import StatTile from '../components/StatTile.vue'
 
-// Expects in scope:
-//   disciplines: { id, name, description, teacher_name, groups: { id, name }[], decks_count, created_at }[]
-//   groups: { id, name }[]
-//   stats: { disciplines, decks, groups }
-//   filters: { name, teacher, group }   (v-model)
-//   form: { id?, name, description, groups: number[] } | null ; openCreate() ; openEdit(d) ; save() ; closeForm()
-//   toDelete: discipline | null ; askDelete(d) ; confirmDelete() ; cancelDelete()
+const disciplines = ref<any[]>([])
+const groups = ref<any[]>([])
+const filters = ref({ name: '', teacher: '', group: '' })
+const form = ref<any>(null)       // null = modal closed
+const toDelete = ref<any>(null)
+
+async function fetchDisciplines() {
+  const r = await axios.get('/api/disciplines/')
+  disciplines.value = r.data.results
+}
+
+async function fetchGroups() {
+  const r = await axios.get('/api/groups/')
+  groups.value = r.data.results
+}
+
+onBeforeMount(() => {
+  fetchDisciplines()
+  fetchGroups()
+})
+
+const stats = computed(() => ({
+  disciplines: disciplines.value.length,
+  decks: disciplines.value.reduce((sum, d) => sum + d.decks_count, 0),
+  groups: groups.value.length,
+}))
+
+function openCreate() {
+  form.value = { name: '', description: '', groups: [] }
+}
+
+function openEdit(d: any) {
+  form.value = { id: d.id, name: d.name, description: d.description, groups: [...d.groups] }
+}
+
+function closeForm() {
+  form.value = null
+}
+
+async function save() {
+  if (form.value.id) {
+    await axios.put(`/api/disciplines/${form.value.id}/`, form.value)
+  } else {
+    await axios.post('/api/disciplines/', form.value)
+  }
+  form.value = null
+  await fetchDisciplines()
+}
+
+function askDelete(d: any) {
+  toDelete.value = d
+}
+
+function cancelDelete() {
+  toDelete.value = null
+}
+
+async function confirmDelete() {
+  await axios.delete(`/api/disciplines/${toDelete.value.id}/`)
+  toDelete.value = null
+  await fetchDisciplines()
+}
 </script>
 
 <template>

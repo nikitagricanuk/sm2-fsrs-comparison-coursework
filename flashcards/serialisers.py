@@ -21,10 +21,15 @@ class GroupSerializer(serializers.ModelSerializer):
         fields = ["id", "name", "year", "created_at"]
 
 class DisciplineSerializer(serializers.ModelSerializer):
+    teacher_name = serializers.CharField(source="teacher.username", read_only=True)
+    decks_count = serializers.IntegerField(source="decks.count", read_only=True)
+    groups_info = GroupSerializer(source="groups", many=True, read_only=True)
+
     class Meta:
         model = Discipline
-        fields = ["id", "name", "description", "teacher", "groups", "created_at"]
-        read_only_fields = ["created_at"]
+        fields = ["id", "name", "description", "teacher", "teacher_name",
+                  "groups", "groups_info", "decks_count", "created_at"]
+        read_only_fields = ["teacher", "created_at"]
 
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
