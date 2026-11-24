@@ -15,6 +15,7 @@ const router = createRouter({
     { path: '/groups', name: 'groups', component: () => import('../views/GroupsView.vue') },
     { path: '/decks', name: 'decks', component: () => import('../views/DecksView.vue') },
     { path: '/decks/:id', name: 'deck', component: () => import('../views/DeckDetailView.vue') },
+    { path: '/profiles', name: 'profiles', component: () => import('../views/ProfilesView.vue') },
     { path: '/reviews', name: 'reviews', component: () => import('../views/ReviewLogsView.vue') },
 
     // research

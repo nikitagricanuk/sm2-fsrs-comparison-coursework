@@ -52,8 +52,10 @@ class CardState(Enum):
 
 class Flashcard(models.Model):
     front = models.CharField(max_length=100)
+    front_image = models.ImageField(upload_to='flashcards/', null=True, blank=True)
     back = models.CharField(max_length=100)
-
+    back_image = models.ImageField(upload_to='flashcards/', null=True, blank=True)
+    
     card_data_fsrs = models.JSONField(default=dict)
     card_data_sm2 = models.JSONField(default=dict)
 

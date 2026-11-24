@@ -37,6 +37,8 @@
       <RouterLink to="/disciplines">Disciplines</RouterLink>
       <RouterLink to="/groups">Student groups</RouterLink>
       <RouterLink to="/decks">Decks</RouterLink>
+      <RouterLink to="/profiles">Profiles</RouterLink>
+      <RouterLink to="/reviews">Review logs</RouterLink>
     </nav>
     <div class="sidebar__foot">
       <RouterLink v-if="!isAuthenticated" to="/login" class="btn">Sign in</RouterLink>

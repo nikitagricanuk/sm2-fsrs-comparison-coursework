@@ -1,11 +1,22 @@
 <script setup lang="ts">
 // Original markup and script: git commit 8799320, same file path.
-// Expects in scope (implemented below):
-//   disciplines: Discipline[]; loading: boolean; error: string | null.
-//   fetchDisciplines(): Promise<void> — GET /api/disciplines/, read results.
-// Still to add (already bound below): total, page, pageSize: number; pages: number[]; goTo(page): Promise<void>.
-// Update fetchDisciplines(page = 1) to request ?page=N and store results, count, and the loaded page.
+// Expects in scope (tutorial CRUD pattern; handlers are for you to implement):
+//   DisciplineInput: { name: string; description: string; groups: number[] }.
+//   disciplineToAdd: ref<DisciplineInput> — initialize every field used by the inline add form.
+//   disciplineToEdit: ref<(DisciplineInput & { id: number }) | null> — initialize to null.
+//   onDisciplineAdd(): Promise<void> — await axios.post("/api/disciplines/", payload); await fetchDisciplines().
+//   onDisciplineEditClick(row: Discipline): void — copy row using { ...row } into disciplineToEdit.value.
+//   onUpdateDiscipline(): Promise<void> — await axios.put("/api/disciplines/{id}/", payload); close edit modal; await fetchDisciplines().
+//   onRemoveClick(row: Discipline): Promise<void> — await axios.delete("/api/disciplines/{id}/"); await fetchDisciplines().
+//   Replace {id} with the edited/deleted row ID; exclude generated/read-only fields from write payloads.
+//   Keep the example pagination pattern: ref(page), computed(pages), watch(page, fetch), onBeforeMount(fetch).
+//   Use the current page in GET params; read results/count; set loading inside the fetch function.
+//   Custom BaseModal replaces Bootstrap only for presentation; setting the edit ref to null closes it.
+//   groups: ref<{ id: number; name: string }[]>; fetchGroups(): Promise<void> — load selector options on mount.
+//   Load all group pages for the selector; copy group IDs from row.groups or row.groups_info into edit state.
+//   Teacher is assigned by the backend; do not send teacher_name or groups_info.
 
+import BaseModal from '../components/BaseModal.vue'
 import {ref, onBeforeMount, computed, watch} from 'vue'
   import axios from 'axios'
 
@@ -18,7 +29,15 @@ import {ref, onBeforeMount, computed, watch} from 'vue'
     created_at: string
   }
 
+  interface Group {
+    id: number
+    name: string
+    year: number
+    created_at: string
+  }
+
   const disciplines = ref<Discipline[]>([])
+  const groups = ref<Group[]>([])
   const loading = ref(false)
   const error = ref<string | null>(null)
   const total = ref(0)
@@ -40,6 +59,17 @@ import {ref, onBeforeMount, computed, watch} from 'vue'
     loading.value = false
   }
 
+  async function fetchGroups() {
+    loading.value = true
+    const r = await axios.get('/api/groups/', {
+      params: {
+        page: page.value,
+      }
+    })
+    groups.value = r.data.results
+    loading.value = false
+  }
+
   watch(page, () => {
     fetchDisciplines()
   })
@@ -56,7 +86,53 @@ import {ref, onBeforeMount, computed, watch} from 'vue'
 
   onBeforeMount(() => {
     fetchDisciplines()
+    fetchGroups()
   })
+
+  interface DisciplineInput {
+    name: string,
+    description: string,
+    groups: number[]
+  }
+
+  const disciplineToAdd = ref<DisciplineInput>({
+    name: '',
+    description: '',
+    groups: []
+  })
+
+  const disciplineToEdit = ref<(DisciplineInput & { id: number }) | null>(null)
+
+  async function onDisciplineAdd(): Promise<void> {
+    await axios.post('/api/disciplines/', disciplineToAdd.value)
+    disciplineToAdd.value = { name: '', description: '', groups: [] }
+    await fetchDisciplines()
+  }
+
+  function onDisciplineEditClick(row: Discipline): void {
+    disciplineToEdit.value = {
+      id: row.id,
+      name: row.name,
+      description: row.description,
+      groups: row.groups_info.map(group => group.id)
+    }
+  }
+
+  async function onUpdateDiscipline(): Promise<void> {
+    if (!disciplineToEdit.value) { return }
+    await axios.put(`/api/disciplines/${disciplineToEdit.value.id}/`, disciplineToEdit.value)
+    disciplineToEdit.value = null
+    await fetchDisciplines()
+  }
+
+  async function onRemoveClick(row: Discipline): Promise<void> {
+    await axios.delete(`/api/disciplines/${row.id}/`, {})
+    if (page.value > 1 && disciplines.value.length === 1) {
+      goTo(page.value - 1)
+    } else {
+      await fetchDisciplines()
+    }
+  }
 </script>
 
 <template>
@@ -66,22 +142,48 @@ import {ref, onBeforeMount, computed, watch} from 'vue'
       <h1 class="page-title">Disciplines</h1>
     </div>
   </header>
+
+  <section class="card">
+    <h2 class="section-title">New discipline</h2>
+    <form class="label" @submit.prevent.stop="onDisciplineAdd">
+      <label class="label">Name<input v-model="disciplineToAdd.name" class="input" type="text" maxlength="100" required></label>
+      <label class="label">Description<textarea v-model="disciplineToAdd.description" class="input" rows="3" /></label>
+      <label class="label">Groups
+        <select v-model="disciplineToAdd.groups" class="input" multiple style="height: 120px; padding: 6px">
+          <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
+        </select>
+        <span class="hint">Hold Ctrl/Cmd to pick several.</span>
+      </label>
+      <div class="page-header__actions">
+        <button class="btn btn--primary" type="submit">Add discipline</button>
+      </div>
+    </form>
+  </section>
   <div v-if="error" class="alert alert--error" role="alert">{{ error }}</div>
   <section class="card card--flush" :aria-busy="loading">
     <div class="table-toolbar"><span class="muted">Discipline list</span><span class="num muted">{{ disciplines.length }} of {{ total }} disciplines</span></div>
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th>Name</th><th>Teacher</th><th>Groups</th><th>Created</th></tr></thead>
+        <thead><tr><th>Name</th><th>Teacher</th><th>Groups</th><th>Created</th><th class="table__actions"><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>
           <tr v-for="d in disciplines" :key="d.id">
             <td><span class="table__title">{{ d.name }}</span><div class="table__desc">{{ d.description }}</div></td>
             <td>{{ d.teacher_name }}</td>
             <td><div class="chips"><span v-for="g in d.groups_info" :key="g.id" class="chip">{{ g.name }}</span></div></td>
             <td class="num muted">{{ new Date(d.created_at).toLocaleDateString() }}</td>
+
+            <td class="table__actions">
+              <button class="icon-btn" type="button" :aria-label="`Edit discipline ${d.id}`" @click="onDisciplineEditClick(d)">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z" /></svg>
+              </button>
+              <button class="icon-btn" type="button" :aria-label="`Delete discipline ${d.id}`" @click="onRemoveClick(d)">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9" /></svg>
+              </button>
+            </td>
           </tr>
-          <tr v-if="loading"><td colspan="4" class="table__empty" role="status">Loading disciplines…</td></tr>
-          <tr v-else-if="!error && !disciplines.length"><td colspan="4" class="table__empty">No disciplines yet.</td></tr>
-          <tr v-else-if="error"><td colspan="4" class="table__empty">Disciplines could not be loaded.</td></tr>
+          <tr v-if="loading"><td colspan="5" class="table__empty" role="status">Loading disciplines…</td></tr>
+          <tr v-else-if="!error && !disciplines.length"><td colspan="5" class="table__empty">No disciplines yet.</td></tr>
+          <tr v-else-if="error"><td colspan="5" class="table__empty">Disciplines could not be loaded.</td></tr>
         </tbody>
       </table>
     </div>
@@ -95,4 +197,21 @@ import {ref, onBeforeMount, computed, watch} from 'vue'
     </div>
   </section>
 
+  <BaseModal v-if="disciplineToEdit" @close="disciplineToEdit = null">
+    <template #title>Edit discipline</template>
+    <form id="edit-discipline-form" class="label" @submit.prevent.stop="onUpdateDiscipline">
+      <label class="label">Name<input v-model="disciplineToEdit.name" class="input" type="text" maxlength="100" required></label>
+      <label class="label">Description<textarea v-model="disciplineToEdit.description" class="input" rows="3" /></label>
+      <label class="label">Groups
+        <select v-model="disciplineToEdit.groups" class="input" multiple style="height: 120px; padding: 6px">
+          <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
+        </select>
+        <span class="hint">Hold Ctrl/Cmd to pick several.</span>
+      </label>
+    </form>
+    <template #footer>
+      <button class="btn" type="button" @click="disciplineToEdit = null">Cancel</button>
+      <button class="btn btn--primary" type="submit" form="edit-discipline-form">Save changes</button>
+    </template>
+  </BaseModal>
 </template>

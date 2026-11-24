@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from flashcards.models import Deck, Group, Discipline, Flashcard, Profile
+from flashcards.models import Deck, Group, Discipline, Flashcard, Profile, ReviewLog
 
 
 class DeckSerializer(serializers.ModelSerializer):
@@ -12,7 +12,7 @@ class DeckSerializer(serializers.ModelSerializer):
 class FlashcardSerializer(serializers.ModelSerializer):
     class Meta:
         model = Flashcard
-        fields = ["id", "front", "back", "deck", "created_at"]
+        fields = ["id", "front", "front_image", "back", "back_image", "deck", "created_at"]
         read_only_fields = ["deck", "created_at"]
 
 class GroupSerializer(serializers.ModelSerializer):
@@ -37,5 +37,16 @@ class UserSerializer(serializers.ModelSerializer):
         fields = ["id", "username", "email", "first_name", "last_name", "created_at"]
         read_only_fields = ["created_at"]
 
+class ProfileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Profile
+        fields = ["id", "user", "role", "srs"]
+
 class ReviewSerializer(serializers.Serializer):
     rating = serializers.ChoiceField(choices=["again", "hard", "good", "easy"])
+
+class ReviewLogSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ReviewLog
+        fields = ["id", "card", "user", "algorithm", "rating", "reviewed_at", "log_data"]
+        read_only_fields = fields

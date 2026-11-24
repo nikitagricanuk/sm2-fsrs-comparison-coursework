@@ -8,13 +8,23 @@ from rest_framework.response import Response
 
 from flashcards.models import Deck, Flashcard, Discipline, Group, Profile, ReviewLog
 from flashcards.serialisers import DeckSerializer, FlashcardSerializer, DisciplineSerializer, ReviewSerializer, \
-    GroupSerializer
+    GroupSerializer, ProfileSerializer, ReviewLogSerializer
 
 from django.contrib.auth import authenticate
 from django.contrib.auth import login as django_login
 from django.contrib.auth import logout as django_logout
 from django.contrib.auth.models import User
 
+class IsTeacher(permissions.BasePermission):
+    def has_permission(self, request, view):
+        profile = getattr(request.user, "profile", None)
+        return profile is not None and profile.role == Profile.Role.teacher
+
+
+class TeacherProfileViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = Profile.objects.order_by("pk")
+    serializer_class = ProfileSerializer
+    permission_classes = [permissions.IsAuthenticated, IsTeacher]
 
 class ProfileViewSet(viewsets.GenericViewSet):
     queryset = User.objects.all()
@@ -109,6 +119,10 @@ class ReviewViewSet(viewsets.GenericViewSet):
         flashcard.save()
         return Response(status=204)
 
+class ReviewLogViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = ReviewLogSerializer
+    permission_classes = [permissions.IsAuthenticated, IsTeacher]
+    queryset = ReviewLog.objects.order_by("-reviewed_at", "-pk")
 
 # no create here, delegated to disciplines
 class DeckViewSet(mixins.ListModelMixin,

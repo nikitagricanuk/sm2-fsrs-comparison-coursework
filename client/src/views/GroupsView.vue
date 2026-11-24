@@ -1,6 +1,20 @@
 <script setup lang="ts">
-  // Original markup and script: git commit 8799320, same file path.
-  import {computed, onBeforeMount, ref, watch} from "vue";
+// Original markup and script: git commit 8799320, same file path.
+// Expects in scope (tutorial CRUD pattern; handlers are for you to implement):
+//   GroupInput: { name: string; year: number }.
+//   groupToAdd: ref<GroupInput> — initialize every field used by the inline add form.
+//   groupToEdit: ref<(GroupInput & { id: number }) | null> — initialize to null.
+//   onGroupAdd(): Promise<void> — await axios.post("/api/groups/", payload); await fetchGroups().
+//   onGroupEditClick(row: Group): void — copy row using { ...row } into groupToEdit.value.
+//   onUpdateGroup(): Promise<void> — await axios.put("/api/groups/{id}/", payload); close edit modal; await fetchGroups().
+//   onRemoveClick(row: Group): Promise<void> — await axios.delete("/api/groups/{id}/"); await fetchGroups().
+//   Replace {id} with the edited/deleted row ID; exclude generated/read-only fields from write payloads.
+//   Keep the example pagination pattern: ref(page), computed(pages), watch(page, fetch), onBeforeMount(fetch).
+//   Use the current page in GET params; read results/count; set loading inside the fetch function.
+//   Custom BaseModal replaces Bootstrap only for presentation; setting the edit ref to null closes it.
+
+import BaseModal from '../components/BaseModal.vue'
+import {computed, onBeforeMount, ref, watch} from "vue";
   import axios from "axios";
 
   interface Group {
@@ -9,6 +23,14 @@
     year: number
     created_at: string
   }
+
+  interface GroupInput {
+    name: string
+    year: number | ''
+  }
+
+  const groupToAdd = ref<GroupInput>({ name: '', year: '' })
+  const groupToEdit = ref<(GroupInput & { id: number }) | null>(null)
 
   const groups = ref<Group[]>([])
 
@@ -48,17 +70,41 @@
     fetchGroups()
   })
 
+  async function onGroupAdd(): Promise<void> {
+    await axios.post('/api/groups/', groupToAdd.value)
+    groupToAdd.value = { name: '', year: '' }
+    await fetchGroups()
+  }
+
+  function onGroupEditClick(row: Group): void {
+    groupToEdit.value = {
+      id: row.id,
+      name: row.name,
+      year: row.year,
+    }
+  }
+
+  async function onUpdateGroup(): Promise<void> {
+    if (!groupToEdit.value) {
+      return
+    }
+    await axios.put(`/api/groups/${groupToEdit.value.id}/`, groupToEdit.value)
+    groupToEdit.value = null
+    await fetchGroups()
+  }
+
+  async function onRemoveClick(row: Group): Promise<void> {
+    await axios.delete(`/api/groups/${row.id}/`, {})
+    if (page.value > 1 && groups.value.length === 1) {
+      goTo(page.value - 1)
+    } else {
+      await fetchGroups()
+    }
+  }
+
   onBeforeMount(() => {
     fetchGroups()
   })
-
-  // Expects in scope (to add in this script; already bound in the template):
-  //   Group: { id: number; name: string; year: number; created_at: string }.
-  //   groups: Group[]; loading: boolean; error: string | null.
-  //   total, page, pageSize: number; pages: number[]; goTo(page): Promise<void>.
-  //   fetchGroups(page?): Promise<void> — GET /api/groups/?page=N; read results and count.
-  //   Call fetchGroups on mount; update groups, total, page, loading, and error after requests.
-
 </script>
 
 <template>
@@ -68,6 +114,17 @@
       <h1 class="page-title">Student groups</h1>
     </div>
   </header>
+
+  <section class="card">
+    <h2 class="section-title">New group</h2>
+    <form class="label" @submit.prevent.stop="onGroupAdd">
+      <label class="label">Name<input v-model="groupToAdd.name" class="input" type="text" maxlength="100" required></label>
+      <label class="label">Year<input v-model.number="groupToAdd.year" class="input" type="number" min="-32768" max="32767" step="1" required></label>
+      <div class="page-header__actions">
+        <button class="btn btn--primary" type="submit">Add group</button>
+      </div>
+    </form>
+  </section>
   <div v-if="error" class="alert alert--error" role="alert">{{ error }}</div>
   <section class="card card--flush" :aria-busy="loading">
     <div class="table-toolbar">
@@ -76,16 +133,25 @@
     </div>
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th>Name</th><th class="right">Year</th><th>Created</th></tr></thead>
+        <thead><tr><th>Name</th><th class="right">Year</th><th>Created</th><th class="table__actions"><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>
           <tr v-for="g in groups" :key="g.id">
             <td class="table__title">{{ g.name }}</td>
             <td class="num right">{{ g.year }}</td>
             <td class="num muted">{{ new Date(g.created_at).toLocaleDateString() }}</td>
+
+            <td class="table__actions">
+              <button class="icon-btn" type="button" :aria-label="`Edit group ${g.id}`" @click="onGroupEditClick(g)">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z" /></svg>
+              </button>
+              <button class="icon-btn" type="button" :aria-label="`Delete group ${g.id}`" @click="onRemoveClick(g)">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9" /></svg>
+              </button>
+            </td>
           </tr>
-          <tr v-if="loading"><td colspan="3" class="table__empty" role="status">Loading groups…</td></tr>
-          <tr v-else-if="!error && !groups.length"><td colspan="3" class="table__empty">No groups yet.</td></tr>
-          <tr v-else-if="error && !groups.length"><td colspan="3" class="table__empty">Groups could not be loaded.</td></tr>
+          <tr v-if="loading"><td colspan="4" class="table__empty" role="status">Loading groups…</td></tr>
+          <tr v-else-if="!error && !groups.length"><td colspan="4" class="table__empty">No groups yet.</td></tr>
+          <tr v-else-if="error && !groups.length"><td colspan="4" class="table__empty">Groups could not be loaded.</td></tr>
         </tbody>
       </table>
     </div>
@@ -99,4 +165,15 @@
     </div>
   </section>
 
+  <BaseModal v-if="groupToEdit" @close="groupToEdit = null">
+    <template #title>Edit group</template>
+    <form id="edit-group-form" class="label" @submit.prevent.stop="onUpdateGroup">
+      <label class="label">Name<input v-model="groupToEdit.name" class="input" type="text" maxlength="100" required></label>
+      <label class="label">Year<input v-model.number="groupToEdit.year" class="input" type="number" min="-32768" max="32767" step="1" required></label>
+    </form>
+    <template #footer>
+      <button class="btn" type="button" @click="groupToEdit = null">Cancel</button>
+      <button class="btn btn--primary" type="submit" form="edit-group-form">Save changes</button>
+    </template>
+  </BaseModal>
 </template>

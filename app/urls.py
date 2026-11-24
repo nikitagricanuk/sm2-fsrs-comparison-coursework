@@ -24,7 +24,6 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, Sp
 from rest_framework import routers
 from rest_framework_nested import routers as nrt
 
-
 from flashcards import views
 from flashcards.views import DeckViewSet, FlashcardViewSet, DisciplineViewSet, DisciplineDeckViewSet, GroupViewSet, \
     ReviewViewSet, ProfileViewSet
@@ -39,21 +38,24 @@ flashcards_router = nrt.NestedSimpleRouter(router, r"decks", lookup="deck")
 flashcards_router.register(r"flashcards", FlashcardViewSet, basename="flashcards")
 router.register(r"groups", GroupViewSet)
 router.register(r"profile", ProfileViewSet, basename="profile")
- # /decks/{id}/flashcards/
+router.register(r"profiles", views.TeacherProfileViewSet, basename="profiles")
+router.register(r"review-logs", views.ReviewLogViewSet, basename="review-logs")
+# /decks/{id}/flashcards/
 urlpatterns = [
-    path("api/", include(router.urls)),
-    path("api/", include(decks_router.urls)),
-    path("api/", include(flashcards_router.urls)),
-    path('admin/', admin.site.urls),
-    path("schema/", SpectacularAPIView.as_view(), name="schema"),
-    path("docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
-    path("redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
-    ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+                  path("api/", include(router.urls)),
+                  path("api/", include(decks_router.urls)),
+                  path("api/", include(flashcards_router.urls)),
+                  path('admin/', admin.site.urls),
+                  path("schema/", SpectacularAPIView.as_view(), name="schema"),
+                  path("docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
+                  path("redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
+              ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
 
 def not_found(request, exception=None):
     return JsonResponse({"detail": "Not found."}, status=404)
 
 
 handler404 = not_found
-handler500 = "rest_framework.exceptions.server_error"   # DRF ships this one
-handler400 = "rest_framework.exceptions.bad_request"    # and this one
+handler500 = "rest_framework.exceptions.server_error"  # DRF ships this one
+handler400 = "rest_framework.exceptions.bad_request"  # and this one
