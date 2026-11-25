@@ -24,6 +24,9 @@ class IsTeacher(permissions.BasePermission):
         profile = getattr(request.user, "profile", None)
         return profile is not None and profile.role == Profile.Role.teacher
 
+class IsSuperuser(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return request.user.is_superuser
 
 class TeacherProfileViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Profile.objects.order_by("pk")
@@ -156,6 +159,34 @@ class DeckViewSet(mixins.ListModelMixin,
             reviewedCards=Count("card_id", distinct=True),
         )
         return Response(review_stats)
+
+    @action(detail=False, methods=["get"], url_path="by-discipline", permission_classes=[permissions.IsAuthenticated])
+    def by_discipline(self, request):
+        decks = self.filter_queryset(self.get_queryset())
+        rows = (
+            decks.order_by()
+            .values("discipline_id", "discipline__name")
+            .annotate(n=Count("pk"))
+            .order_by("-n", "discipline_id")
+        )
+        return Response([
+            {"id": row["discipline_id"], "name": row["discipline__name"], "n": row["n"]}
+            for row in rows
+        ])
+
+    @action(detail=False, methods=["get"], url_path="owners", permission_classes=[permissions.IsAuthenticated, IsSuperuser])
+    def owners(self, request):
+        decks = self.filter_queryset(self.get_queryset())
+        rows = (
+            decks.order_by()
+            .values("owner_id", "owner__username")
+            .annotate(n=Count("pk"))
+            .order_by("-n", "owner_id")
+        )
+        return Response([
+            {"id": row["owner_id"], "username": row["owner__username"], "n": row["n"]}
+            for row in rows
+        ])
 
 # instead we create decks here
 class DisciplineDeckViewSet(mixins.ListModelMixin,

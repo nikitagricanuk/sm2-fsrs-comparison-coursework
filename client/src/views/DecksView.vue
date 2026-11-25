@@ -1,19 +1,5 @@
 <script setup lang="ts">
 // Original markup and script: git commit 8799320, same file path.
-// Expects in scope (tutorial CRUD pattern; handlers are for you to implement):
-//   DeckInput: { title: string; description: string; discipline: number | '' }.
-//   deckToAdd: ref<DeckInput> — initialize every field used by the inline add form.
-//   deckToEdit: ref<(DeckInput & { id: number }) | null> — initialize to null.
-//   onDeckAdd(): Promise<void> — await axios.post("/api/disciplines/{deckToAdd.discipline}/decks/", payload); await fetchDecks().
-//   onDeckEditClick(row: Deck): void — copy row using { ...row } into deckToEdit.value.
-//   onUpdateDeck(): Promise<void> — await axios.put("/api/decks/{id}/", payload); close edit modal; await fetchDecks().
-//   onRemoveClick(row: Deck): Promise<void> — await axios.delete("/api/decks/{id}/"); await fetchDecks().
-//   Replace {id} with the edited/deleted row ID; exclude generated/read-only fields from write payloads.
-//   Keep the example pagination pattern: ref(page), computed(pages), watch(page, fetch), onBeforeMount(fetch).
-//   Use the current page in GET params; read results/count; set loading inside the fetch function.
-//   Custom BaseModal replaces Bootstrap only for presentation; setting the edit ref to null closes it.
-//   Load all discipline pages for names and selector options; use deckToAdd.value.discipline in the POST URL.
-//   Send title/description only; the backend currently makes discipline read-only when editing.
 
 import BaseModal from '../components/BaseModal.vue'
 import { onBeforeMount, ref, computed, watch } from 'vue'
@@ -184,7 +170,28 @@ async function onRemoveClick(row: Deck): Promise<void> {
 onBeforeMount(() => {
   fetchDisciplines()
   fetchDecks()
+  fetchDisciplineCounts()
 })
+
+const disciplineCounts = ref<{ id: number; name: string; n: number; pct: string }[]>([])
+async function fetchDisciplineCounts() {
+  const r = await axios.get('/api/decks/by-discipline/')
+  disciplineCounts.value = r.data.map((item: { id: number; name: string; n: number }) => ({
+    ...item
+  }))
+}
+
+const owners = ref<{ id: number; username: string, count: number }[]>([])
+async function fetchOwners() {
+  const r = await axios.get('/api/decks/owners/')
+  owners.value = r.data.map((item: { id: number; name: string; n: number }) => ({
+  id: item.id,
+    username: item.name,
+    count: item.n,
+  }))
+  }
+
+
 </script>
 
 <template>
@@ -227,7 +234,7 @@ onBeforeMount(() => {
     </div>
     <div class="stat">
       <span class="stat__label">Decks by discipline</span>
-      <div v-for="d in byDiscipline" :key="d.id" class="bar-row">
+      <div v-for="d in disciplineCounts" :key="d.id" class="bar-row">
         <span class="bar-row__name">{{ d.name }}</span>
         <div class="bar-row__track"><div class="bar-row__fill" :style="{ width: d.pct }" /></div>
         <span class="bar-row__n">{{ d.n }}</span>
@@ -264,7 +271,7 @@ onBeforeMount(() => {
     <label class="label label--inline">Owner
       <select v-model="filters.owner" class="input">
         <option value="">All users</option>
-        <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option>
+        <option v-for="u in owners" :key="u.id" :value="u.id">{{ u.username }}</option>
       </select>
     </label>
   </div>
