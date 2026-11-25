@@ -2,7 +2,7 @@
 // Original markup and script: git commit 8799320, same file path.
 
 import BaseModal from '../components/BaseModal.vue'
-import { onBeforeMount, ref, computed, watch } from 'vue'
+import { onBeforeMount, onMounted, ref, computed, watch } from 'vue'
 import axios from 'axios'
 import useProfileStore from "@/stores/profileStore.ts";
 import {storeToRefs} from "pinia";
@@ -181,24 +181,23 @@ async function fetchDisciplineCounts() {
   }))
 }
 
-const owners = ref<{ id: number; username: string, count: number }[]>([])
+const owners = ref<{ id: number; username: string }[]>([])
+
 async function fetchOwners() {
+  if (!isSuperuser.value) return
+
   const r = await axios.get('/api/decks/owners/')
-  owners.value = r.data.map((item: { id: number; name: string; n: number }) => ({
-  id: item.id,
-    username: item.name,
-    count: item.n,
-  }))
-  }
+  owners.value = r.data
+}
 
-
+onMounted(fetchOwners)
 </script>
 
 <template>
   <!-- UI contract for tasks 5, 7, 8 (script blocks deliberately unchanged):
     stats: { decks, cards, avgCards, reviews7d } from backend aggregate actions, across all matching rows before pagination.
     filters: { owner, title, description, discipline, createdFrom, createdTo }; empty string means no filter.
-    isTeacher, isSuperuser: boolean; users: { id, name }[] for the owner selector.
+    isTeacher, isSuperuser: boolean; owners: { id, username }[] for the owner selector.
     applyFilters(), clearFilters(): update API query params and reset to page 1 using the existing Axios/watch pattern.
     Backend: enforce creator ownership, permit superuser cross-user access, and apply filters before pagination/aggregation.
     Dates/ranges and JSON/image-presence filters require backend support. Do not filter only the current page.

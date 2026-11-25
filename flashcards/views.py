@@ -176,17 +176,7 @@ class DeckViewSet(mixins.ListModelMixin,
 
     @action(detail=False, methods=["get"], url_path="owners", permission_classes=[permissions.IsAuthenticated, IsSuperuser])
     def owners(self, request):
-        decks = self.filter_queryset(self.get_queryset())
-        rows = (
-            decks.order_by()
-            .values("owner_id", "owner__username")
-            .annotate(n=Count("pk"))
-            .order_by("-n", "owner_id")
-        )
-        return Response([
-            {"id": row["owner_id"], "username": row["owner__username"], "n": row["n"]}
-            for row in rows
-        ])
+        return Response(list(User.objects.order_by("username").values("id", "username")))
 
 # instead we create decks here
 class DisciplineDeckViewSet(mixins.ListModelMixin,

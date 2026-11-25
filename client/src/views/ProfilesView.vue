@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeMount, ref, watch } from 'vue'
+import { computed, onBeforeMount, onMounted, ref, watch } from 'vue'
 import axios from 'axios'
 import useProfileStore from "@/stores/profileStore.ts";
 import {storeToRefs} from "pinia";
@@ -122,13 +122,24 @@ watch(page, () => {
 onBeforeMount(() => {
   fetchProfiles()
 })
+
+const owners = ref<{ id: number; username: string }[]>([])
+
+async function fetchOwners() {
+  if (!isSuperuser.value) return
+
+  const r = await axios.get('/api/decks/owners/')
+  owners.value = r.data
+}
+
+onMounted(fetchOwners)
 </script>
 
 <template>
   <!-- UI contract for tasks 5, 7, 8 (script blocks deliberately unchanged):
     stats: { profiles, teachers, students, sm2, fsrs, avatars } from backend aggregate actions, across all matching rows before pagination.
     filters: { owner, id, avatar, user, role, srs }; empty string means no filter.
-    isTeacher, isSuperuser: boolean; users: { id, name }[] for the owner selector.
+    isTeacher, isSuperuser: boolean; owners: { id, username }[] for the owner selector.
     applyFilters(), clearFilters(): update API query params and reset to page 1 using the existing Axios/watch pattern.
     Backend: enforce creator ownership, permit superuser cross-user access, and apply filters before pagination/aggregation.
     Dates/ranges and JSON/image-presence filters require backend support. Do not filter only the current page.
@@ -187,7 +198,7 @@ onBeforeMount(() => {
     <label class="label label--inline">Owner
       <select v-model="filters.owner" class="input">
         <option value="">All users</option>
-        <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option>
+        <option v-for="u in owners" :key="u.id" :value="u.id">{{ u.username }}</option>
       </select>
     </label>
   </div>
