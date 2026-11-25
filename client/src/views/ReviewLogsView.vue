@@ -56,6 +56,14 @@ onBeforeMount(() => {
 </script>
 
 <template>
+  <!-- UI contract for tasks 5, 7, 8 (script blocks deliberately unchanged):
+    stats: { reviews, today, passRate, sm2Share, fsrsShare } from backend aggregate actions, across all matching rows before pagination.
+    filters: { owner, id, card, user, algorithm, rating, from, to, logData }; empty string means no filter.
+    isSuperuser: boolean; users: { id, name }[] for the owner selector.
+    applyFilters(), clearFilters(): update API query params and reset to page 1 using the existing Axios/watch pattern.
+    Backend: enforce creator ownership, permit superuser cross-user access, and apply filters before pagination/aggregation.
+    Dates/ranges and JSON/image-presence filters require backend support. Do not filter only the current page.
+  -->
   <header class="page-header">
     <div class="page-header__titles">
       <span class="crumbs">Manage / Review logs</span>
@@ -63,15 +71,65 @@ onBeforeMount(() => {
     </div>
   </header>
 
+  <section class="stats-grid" aria-label="Statistics">
+    <div class="stat">
+      <span class="stat__label">Reviews</span>
+      <span class="stat__value">{{ stats.reviews }}</span>
+      <span class="stat__sub">COUNT(reviewlog)</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Today</span>
+      <span class="stat__value">{{ stats.today }}</span>
+      <span class="stat__sub">reviews since midnight</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Pass rate</span>
+      <span class="stat__value">{{ stats.passRate }}</span>
+      <span class="stat__sub">Hard + Good + Easy</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">SM-2 share</span>
+      <span class="stat__value">{{ stats.sm2Share }}</span>
+      <span class="stat__sub">percentage of reviews</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">FSRS share</span>
+      <span class="stat__value">{{ stats.fsrsShare }}</span>
+      <span class="stat__sub">percentage of reviews</span>
+    </div>
+  </section>
+
+
   <div v-if="error" class="alert alert--error" role="alert">{{ error }}</div>
   <section class="card card--flush" :aria-busy="loading">
     <div class="table-toolbar">
       <span class="muted">Review logs</span>
       <span class="num muted">{{ logs.length }} of {{ total }} records</span>
     </div>
+  <div v-if="isSuperuser" class="table-toolbar">
+    <label class="label label--inline">Owner
+      <select v-model="filters.owner" class="input">
+        <option value="">All users</option>
+        <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option>
+      </select>
+    </label>
+  </div>
+  <div class="filter-actions">
+    <button class="btn btn--sm" type="button" @click="applyFilters">Apply filters</button>
+    <button class="btn btn--sm" type="button" @click="clearFilters">Clear filters</button>
+  </div>
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th>ID</th><th>Card ID</th><th>User ID</th><th>Algorithm</th><th>Rating</th><th>Reviewed</th><th>Details</th></tr></thead>
+        <thead><tr><th>ID</th><th>Card ID</th><th>User ID</th><th>Algorithm</th><th>Rating</th><th>Reviewed</th><th>Details</th></tr>  <tr class="filter-row">
+            <td><input v-model="filters.id" class="field" type="number" placeholder="ID" aria-label="Filter review ID"></td>
+            <td><input v-model="filters.card" class="field" type="number" placeholder="Card ID" aria-label="Filter card ID"></td>
+            <td><input v-model="filters.user" class="field" type="number" placeholder="User ID" aria-label="Filter user ID"></td>
+            <td><select v-model="filters.algorithm" class="field" aria-label="Filter algorithm"><option value="">Any</option><option :value="1">SM-2</option><option :value="2">FSRS</option></select></td>
+            <td><select v-model="filters.rating" class="field" aria-label="Filter rating"><option value="">Any</option><option :value="1">Again</option><option :value="2">Hard</option><option :value="3">Good</option><option :value="4">Easy</option></select></td>
+            <td><div class="filter-fields"><input v-model="filters.from" class="field" type="datetime-local" placeholder="" aria-label="Reviewed on or after"><input v-model="filters.to" class="field" type="datetime-local" placeholder="" aria-label="Reviewed on or before"></div></td>
+            <td><input v-model="filters.logData" class="field" type="search" placeholder="Contains…" aria-label="Filter log data"></td>
+          </tr>
+        </thead>
         <tbody>
           <tr v-for="log in logs" :key="log.id">
             <td class="num">{{ log.id }}</td>

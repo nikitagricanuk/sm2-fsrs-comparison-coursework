@@ -125,6 +125,15 @@ onBeforeMount(() => {
 </script>
 
 <template>
+  <!-- UI contract for tasks 5, 7, 8 (script blocks deliberately unchanged):
+    stats: { decks, cards, avgCards, reviews7d } from backend aggregate actions, across all matching rows before pagination.
+    filters: { owner, title, description, discipline, createdFrom, createdTo }; empty string means no filter.
+    isTeacher, isSuperuser: boolean; users: { id, name }[] for the owner selector.
+    applyFilters(), clearFilters(): update API query params and reset to page 1 using the existing Axios/watch pattern.
+    Backend: enforce creator ownership, permit superuser cross-user access, and apply filters before pagination/aggregation.
+    Dates/ranges and JSON/image-presence filters require backend support. Do not filter only the current page.
+  -->
+  <!-- byDiscipline: { id, name, n, pct }[]; fetch counts grouped by discipline from the backend. -->
   <header class="page-header">
     <div class="page-header__titles">
       <span class="crumbs">Manage / Decks</span>
@@ -132,7 +141,39 @@ onBeforeMount(() => {
     </div>
   </header>
 
-  <section class="card">
+  <section class="stats-grid" aria-label="Statistics">
+    <div class="stat">
+      <span class="stat__label">Decks</span>
+      <span class="stat__value">{{ stats.decks }}</span>
+      <span class="stat__sub">COUNT(deck)</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Flashcards</span>
+      <span class="stat__value">{{ stats.cards }}</span>
+      <span class="stat__sub">across all decks</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Avg cards / deck</span>
+      <span class="stat__value">{{ stats.avgCards }}</span>
+      <span class="stat__sub">AVG(cards)</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Reviews, 7 days</span>
+      <span class="stat__value">{{ stats.reviews7d }}</span>
+      <span class="stat__sub">{{ stats.reviews7dDelta }} vs prev. week</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Decks by discipline</span>
+      <div v-for="d in byDiscipline" :key="d.id" class="bar-row">
+        <span class="bar-row__name">{{ d.name }}</span>
+        <div class="bar-row__track"><div class="bar-row__fill" :style="{ width: d.pct }" /></div>
+        <span class="bar-row__n">{{ d.n }}</span>
+      </div>
+    </div>
+  </section>
+
+
+  <section v-if="isTeacher || isSuperuser" class="card">
     <h2 class="section-title">New deck</h2>
     <form class="label" @submit.prevent.stop="onDeckAdd">
       <label class="label">Title<input v-model="deckToAdd.title" class="input" type="text" maxlength="100" required></label>
@@ -156,10 +197,28 @@ onBeforeMount(() => {
       <span class="muted">Deck list</span>
       <span class="num muted">{{ decks.length }} of {{ total }} decks</span>
     </div>
+  <div v-if="isSuperuser" class="table-toolbar">
+    <label class="label label--inline">Owner
+      <select v-model="filters.owner" class="input">
+        <option value="">All users</option>
+        <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option>
+      </select>
+    </label>
+  </div>
+  <div class="filter-actions">
+    <button class="btn btn--sm" type="button" @click="applyFilters">Apply filters</button>
+    <button class="btn btn--sm" type="button" @click="clearFilters">Clear filters</button>
+  </div>
     <div class="table-wrap">
       <table class="table">
         <thead>
           <tr><th>Title</th><th>Discipline</th><th>Created</th><th class="table__actions"><span class="sr-only">Actions</span></th></tr>
+          <tr class="filter-row">
+            <td><div class="filter-fields"><input v-model="filters.title" class="field" type="search" placeholder="Contains…" aria-label="Filter deck title"><input v-model="filters.description" class="field" type="search" placeholder="Contains…" aria-label="Filter deck description"></div></td>
+            <td><select v-model="filters.discipline" class="field" aria-label="Filter discipline"><option value="">Any discipline</option><option v-for="d in disciplines" :key="d.id" :value="d.id">{{ d.name }}</option></select></td>
+            <td><div class="filter-fields"><input v-model="filters.createdFrom" class="field" type="date" placeholder="" aria-label="Created on or after"><input v-model="filters.createdTo" class="field" type="date" placeholder="" aria-label="Created on or before"></div></td>
+            <td></td>
+          </tr>
         </thead>
         <tbody>
           <tr v-for="d in decks" :key="d.id">
@@ -171,10 +230,10 @@ onBeforeMount(() => {
             <td class="num muted">{{ new Date(d.created_at).toLocaleDateString() }}</td>
 
             <td class="table__actions">
-              <button class="icon-btn" type="button" :aria-label="`Edit deck ${d.id}`" @click="onDeckEditClick(d)">
+              <button v-if="isTeacher || isSuperuser" class="icon-btn" type="button" :aria-label="`Edit deck ${d.id}`" @click="onDeckEditClick(d)">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z" /></svg>
               </button>
-              <button class="icon-btn" type="button" :aria-label="`Delete deck ${d.id}`" @click="onRemoveClick(d)">
+              <button v-if="isTeacher || isSuperuser" class="icon-btn" type="button" :aria-label="`Delete deck ${d.id}`" @click="onRemoveClick(d)">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9" /></svg>
               </button>
             </td>
@@ -195,7 +254,7 @@ onBeforeMount(() => {
     </div>
   </section>
 
-  <BaseModal v-if="deckToEdit" @close="deckToEdit = null">
+  <BaseModal v-if="deckToEdit && (isTeacher || isSuperuser)" @close="deckToEdit = null">
     <template #title>Edit deck</template>
     <form id="edit-deck-form" class="label" @submit.prevent.stop="onUpdateDeck">
       <label class="label">Title<input v-model="deckToEdit.title" class="input" type="text" maxlength="100" required></label>

@@ -136,6 +136,14 @@ import {ref, onBeforeMount, computed, watch} from 'vue'
 </script>
 
 <template>
+  <!-- UI contract for tasks 5, 7, 8 (script blocks deliberately unchanged):
+    stats: { disciplines, decks, groups } from backend aggregate actions, across all matching rows before pagination.
+    filters: { owner, name, description, teacher, group, createdFrom, createdTo }; empty string means no filter.
+    isTeacher, isSuperuser: boolean; users: { id, name }[] for the owner selector.
+    applyFilters(), clearFilters(): update API query params and reset to page 1 using the existing Axios/watch pattern.
+    Backend: enforce creator ownership, permit superuser cross-user access, and apply filters before pagination/aggregation.
+    Dates/ranges and JSON/image-presence filters require backend support. Do not filter only the current page.
+  -->
   <header class="page-header">
     <div class="page-header__titles">
       <span class="crumbs">Manage / Disciplines</span>
@@ -143,7 +151,26 @@ import {ref, onBeforeMount, computed, watch} from 'vue'
     </div>
   </header>
 
-  <section class="card">
+  <section class="stats-grid" aria-label="Statistics">
+    <div class="stat">
+      <span class="stat__label">Disciplines</span>
+      <span class="stat__value">{{ stats.disciplines }}</span>
+      <span class="stat__sub">COUNT(discipline)</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Decks</span>
+      <span class="stat__value">{{ stats.decks }}</span>
+      <span class="stat__sub">across disciplines</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Groups enrolled</span>
+      <span class="stat__value">{{ stats.groups }}</span>
+      <span class="stat__sub">distinct groups</span>
+    </div>
+  </section>
+
+
+  <section v-if="isTeacher || isSuperuser" class="card">
     <h2 class="section-title">New discipline</h2>
     <form class="label" @submit.prevent.stop="onDisciplineAdd">
       <label class="label">Name<input v-model="disciplineToAdd.name" class="input" type="text" maxlength="100" required></label>
@@ -162,9 +189,28 @@ import {ref, onBeforeMount, computed, watch} from 'vue'
   <div v-if="error" class="alert alert--error" role="alert">{{ error }}</div>
   <section class="card card--flush" :aria-busy="loading">
     <div class="table-toolbar"><span class="muted">Discipline list</span><span class="num muted">{{ disciplines.length }} of {{ total }} disciplines</span></div>
+  <div v-if="isSuperuser" class="table-toolbar">
+    <label class="label label--inline">Owner
+      <select v-model="filters.owner" class="input">
+        <option value="">All users</option>
+        <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option>
+      </select>
+    </label>
+  </div>
+  <div class="filter-actions">
+    <button class="btn btn--sm" type="button" @click="applyFilters">Apply filters</button>
+    <button class="btn btn--sm" type="button" @click="clearFilters">Clear filters</button>
+  </div>
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th>Name</th><th>Teacher</th><th>Groups</th><th>Created</th><th class="table__actions"><span class="sr-only">Actions</span></th></tr></thead>
+        <thead><tr><th>Name</th><th>Teacher</th><th>Groups</th><th>Created</th><th class="table__actions"><span class="sr-only">Actions</span></th></tr>  <tr class="filter-row">
+            <td><div class="filter-fields"><input v-model="filters.name" class="field" type="search" placeholder="Contains…" aria-label="Filter discipline name"><input v-model="filters.description" class="field" type="search" placeholder="Contains…" aria-label="Filter discipline description"></div></td>
+            <td><input v-model="filters.teacher" class="field" type="search" placeholder="Contains…" aria-label="Filter teacher name"></td>
+            <td><select v-model="filters.group" class="field" aria-label="Filter group"><option value="">Any group</option><option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option></select></td>
+            <td><div class="filter-fields"><input v-model="filters.createdFrom" class="field" type="date" placeholder="" aria-label="Created on or after"><input v-model="filters.createdTo" class="field" type="date" placeholder="" aria-label="Created on or before"></div></td>
+            <td></td>
+          </tr>
+        </thead>
         <tbody>
           <tr v-for="d in disciplines" :key="d.id">
             <td><span class="table__title">{{ d.name }}</span><div class="table__desc">{{ d.description }}</div></td>
@@ -173,10 +219,10 @@ import {ref, onBeforeMount, computed, watch} from 'vue'
             <td class="num muted">{{ new Date(d.created_at).toLocaleDateString() }}</td>
 
             <td class="table__actions">
-              <button class="icon-btn" type="button" :aria-label="`Edit discipline ${d.id}`" @click="onDisciplineEditClick(d)">
+              <button v-if="isTeacher || isSuperuser" class="icon-btn" type="button" :aria-label="`Edit discipline ${d.id}`" @click="onDisciplineEditClick(d)">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z" /></svg>
               </button>
-              <button class="icon-btn" type="button" :aria-label="`Delete discipline ${d.id}`" @click="onRemoveClick(d)">
+              <button v-if="isTeacher || isSuperuser" class="icon-btn" type="button" :aria-label="`Delete discipline ${d.id}`" @click="onRemoveClick(d)">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9" /></svg>
               </button>
             </td>
@@ -197,7 +243,7 @@ import {ref, onBeforeMount, computed, watch} from 'vue'
     </div>
   </section>
 
-  <BaseModal v-if="disciplineToEdit" @close="disciplineToEdit = null">
+  <BaseModal v-if="disciplineToEdit && (isTeacher || isSuperuser)" @close="disciplineToEdit = null">
     <template #title>Edit discipline</template>
     <form id="edit-discipline-form" class="label" @submit.prevent.stop="onUpdateDiscipline">
       <label class="label">Name<input v-model="disciplineToEdit.name" class="input" type="text" maxlength="100" required></label>

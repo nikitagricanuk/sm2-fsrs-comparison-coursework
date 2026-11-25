@@ -47,6 +47,8 @@ INSTALLED_APPS = [
     'drf_spectacular_sidecar',
 
     'flashcards',
+
+    'django_filters'
 ]
 
 MIDDLEWARE = [

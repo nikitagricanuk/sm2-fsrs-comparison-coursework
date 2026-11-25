@@ -4,13 +4,18 @@
 </script>
 
 <template>
+  <!-- Student UI scope: isAuthenticated, isTeacher, isSuperuser: boolean; loading: boolean; error: string | null.
+    myDecks: { id, title, description, discipline_name, teacher_name, cards_count, due_count }[].
+    studentStats: { decks, cards, dueToday, reviewsWeek }; fetch assigned decks and own aggregates on mount.
+    Assignment/group membership and user isolation must come from the backend, not frontend filtering.
+  -->
   <header class="page-header">
     <div class="page-header__titles">
       <span class="crumbs">Recall Lab</span>
       <h1 class="page-title">Welcome</h1>
     </div>
   </header>
-  <section class="card">
+  <section v-if="isTeacher || isSuperuser" class="card">
     <div class="card__head"><h2 class="section-title">Coursework</h2></div>
     <p class="muted">Browse the current disciplines, student groups, and decks.</p>
     <div class="page-header__actions">
@@ -20,6 +25,35 @@
     </div>
   </section>
 
+
+  <section v-if="!isAuthenticated" class="card">
+    <h2 class="section-title">Start learning</h2>
+    <p class="muted">Sign in with your student account to open your assigned decks.</p>
+    <div><RouterLink to="/login" class="btn btn--primary">Sign in</RouterLink></div>
+  </section>
+  <template v-if="isAuthenticated && !isTeacher && !isSuperuser">
+    <section class="stats-grid" aria-label="Your study statistics">
+      <div class="stat"><span class="stat__label">Assigned decks</span><span class="stat__value">{{ studentStats.decks }}</span></div>
+      <div class="stat"><span class="stat__label">Flashcards</span><span class="stat__value">{{ studentStats.cards }}</span></div>
+      <div class="stat"><span class="stat__label">Due today</span><span class="stat__value">{{ studentStats.dueToday }}</span></div>
+      <div class="stat"><span class="stat__label">Reviews this week</span><span class="stat__value">{{ studentStats.reviewsWeek }}</span></div>
+    </section>
+    <div v-if="error" class="alert alert--error" role="alert">{{ error }}</div>
+    <section class="card" aria-label="Assigned decks" :aria-busy="loading">
+      <div class="card__head"><h2 class="section-title">My decks</h2><span class="section-sub">Assigned by your teacher</span></div>
+      <p v-if="loading" class="muted" role="status">Loading your decks…</p>
+      <p v-else-if="!myDecks.length" class="muted">No decks have been assigned yet.</p>
+      <div v-for="d in myDecks" :key="d.id" class="deck-row">
+        <div class="deck-row__info">
+          <span class="table__title">{{ d.title }}</span>
+          <span class="section-sub">{{ d.discipline_name }} · {{ d.teacher_name }}</span>
+          <p class="table__desc">{{ d.description }}</p>
+          <span class="hint">{{ d.cards_count }} cards · {{ d.due_count }} due</span>
+        </div>
+        <RouterLink :to="`/study/${d.id}`" class="btn btn--primary">Study deck</RouterLink>
+      </div>
+    </section>
+  </template>
 </template>
 
 <style scoped>

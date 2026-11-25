@@ -67,6 +67,7 @@ async function onLoginClick() {
         <button class="btn btn--primary btn--lg btn--block" type="submit">
           Sign in
         </button>
+        <RouterLink to="/" class="btn btn--link">Open dashboard</RouterLink>
       </form>
     </section>
   </div>

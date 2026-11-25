@@ -415,3 +415,20 @@ textarea.input { height: auto; min-height: 76px; padding: 8px 10px; resize: vert
 .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; }
 .legend__item { display: flex; align-items: center; gap: 8px; }
 .legend__swatch { width: 10px; height: 10px; border-radius: 2px; }
+
+/* Restored lab controls and avatar history */
+.filter-fields { display: flex; flex-direction: column; gap: 6px; min-width: 130px; }
+.filter-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 12px; }
+.image-preview { display: block; margin-top: 8px; }
+.avatar-thumb { border-radius: 50%; }
+.avatar-image { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.avatar-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.avatar-current { width: 88px; height: 88px; border-radius: 50%; }
+.album-summary { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.avatar-history { display: flex; gap: 16px; overflow-x: auto; padding: 6px 2px 12px; scroll-snap-type: x proximity; max-width: 100%; }
+.avatar-history__item { flex: 0 0 164px; margin: 0; display: flex; flex-direction: column; gap: 8px; scroll-snap-align: start; }
+.avatar-history__photo { width: 164px; height: 164px; padding: 0; border: 2px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface-2); cursor: zoom-in; }
+.avatar-history__photo.is-current { border-color: var(--ink); }
+.avatar-history__photo img { width: 100%; height: 100%; object-fit: cover; }
+.avatar-history__actions { display: flex; gap: 4px; align-items: center; }
+.study-picker { width: min(100%, 460px); }

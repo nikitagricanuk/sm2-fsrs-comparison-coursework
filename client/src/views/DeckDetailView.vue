@@ -1,26 +1,19 @@
 <script setup lang="ts">
 // Original markup and script: git commit 8799320, same file path.
-// Expects in scope (tutorial CRUD pattern; handlers are for you to implement):
-//   FlashcardInput: { front: string; back: string }.
-//   flashcardToAdd: ref<FlashcardInput> — initialize every field used by the inline add form.
-//   flashcardToEdit: ref<(FlashcardInput & { id: number }) | null> — initialize to null.
-//   onFlashcardAdd(): Promise<void> — await axios.post("/api/decks/{deckId}/flashcards/", payload); await fetchCards().
-//   onFlashcardEditClick(row: Flashcard): void — copy row using { ...row } into flashcardToEdit.value.
-//   onUpdateFlashcard(): Promise<void> — await axios.put("/api/decks/{deckId}/flashcards/{id}/", payload); close edit modal; await fetchCards().
-//   onRemoveClick(row: Flashcard): Promise<void> — await axios.delete("/api/decks/{deckId}/flashcards/{id}/"); await fetchCards().
-//   Replace {id} with the edited/deleted row ID; exclude generated/read-only fields from write payloads.
-//   Keep the example pagination pattern: ref(page), computed(pages), watch(page, fetch), onBeforeMount(fetch).
-//   Use the current page in GET params; read results/count; set loading inside the fetch function.
-//   Custom BaseModal replaces Bootstrap only for presentation; setting the edit ref to null closes it.
-//   Send front/back only for task 1. Images are task 3; scheduler JSON stays backend-managed.
 
 import BaseModal from '../components/BaseModal.vue'
 import { onBeforeMount, ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import axios from 'axios'
+import useProfileStore from "@/stores/profileStore.ts";
+import {storeToRefs} from "pinia";
+
+const profileStore = useProfileStore()
+const { isTeacher, isSuperuser } = storeToRefs(profileStore)
 
 const route = useRoute()
 const deckId = computed(() => Number(route.params.id))
+
 
 interface Deck {
   id: number
@@ -47,13 +40,59 @@ interface FlashcardInput {
   back_image_url: string
 }
 
+interface Stats {
+  flashcards: number
+  student_reviews: number
+  students_reviewed: number
+  cards_reviewed_by_students: number
+}
+
+interface Filters {
+  front: string
+  back: string
+  createdFrom: string
+  createdTo: string
+}
+
 const deck = ref<Deck | null>(null)
 const cards = ref<Flashcard[]>([])
+const stats = ref<Stats | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
 const total = ref(0)
 const page = ref(1)
 const pageSize = 10
+
+const filters = ref<Filters>({
+  front: '',
+  back: '',
+  createdFrom: '',
+  createdTo: '',
+})
+
+const emptyFilters = { ...filters.value }
+const appliedFilters = ref({ ...emptyFilters })
+
+function applyFilters() {
+  appliedFilters.value = { ...filters.value }
+
+  if (page.value === 1) {
+    fetchCards()
+  } else {
+    page.value = 1 // The existing watcher calls fetchCards()
+  }
+}
+
+function clearFilters() {
+  filters.value = { ...emptyFilters }
+  applyFilters()
+}
+
+const imageViewer = ref<{ src: string; caption: string } | null>(null)
+
+function openImage(src: string, caption: string) {
+  imageViewer.value = { src, caption }
+}
 
 const flashcardToAdd = ref<FlashcardInput>({
   back: "",
@@ -69,11 +108,20 @@ async function fetchDeck() {
   deck.value = r.data
 }
 
+async function fetchStats() {
+  const r = await axios.get(`/api/decks/${deckId.value}/stats/`)
+  stats.value = r.data
+}
+
 async function fetchCards() {
   loading.value = true
   const r = await axios.get(`/api/decks/${deckId.value}/flashcards/`, {
     params: {
       page: page.value,
+      front: appliedFilters.value.front.trim() || undefined,
+      back: appliedFilters.value.back.trim() || undefined,
+      createdFrom: appliedFilters.value.createdFrom || undefined,
+      createdTo: appliedFilters.value.createdTo || undefined,
     },
   })
   cards.value = r.data.results
@@ -149,11 +197,13 @@ async function onRemoveClick(row: Flashcard): Promise<void> {
 
 onBeforeMount(() => {
   fetchDeck()
+  fetchStats()
   fetchCards()
 })
 </script>
 
 <template>
+
   <header class="page-header">
     <div class="page-header__titles">
       <span class="crumbs"><RouterLink to="/decks">Decks</RouterLink></span>
@@ -161,7 +211,27 @@ onBeforeMount(() => {
     </div>
   </header>
 
-  <section class="card">
+  <section class="stats-grid" aria-label="Statistics">
+    <div class="stat">
+      <span class="stat__label">Flashcards</span>
+      <span class="stat__value">{{ stats?.flashcards ?? '—' }}</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Student reviews</span>
+      <span class="stat__value">{{ stats?.student_reviews ?? '—' }}</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Students who reviewed</span>
+      <span class="stat__value">{{ stats?.students_reviewed ?? '—' }}</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Cards reviewed by students</span>
+      <span class="stat__value">{{ stats?.cards_reviewed_by_students ?? '—' }}</span>
+    </div>
+  </section>
+
+
+  <section v-if="isTeacher || isSuperuser" class="card">
     <h2 class="section-title">New flashcard</h2>
     <form class="label" @submit.prevent.stop="onFlashcardAdd">
       <label class="label">Front<input v-model="flashcardToAdd.front" class="input" type="text" maxlength="100" required></label>
@@ -186,20 +256,40 @@ onBeforeMount(() => {
       <h2 class="section-title">Flashcards</h2>
       <span class="num muted">{{ cards.length }} of {{ total }} cards</span>
     </div>
+  <div class="filter-actions">
+    <button class="btn btn--sm" type="button" @click="applyFilters">Apply filters</button>
+    <button class="btn btn--sm" type="button" @click="clearFilters">Clear filters</button>
+  </div>
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th>Front</th><th>Back</th><th>Created</th><th class="table__actions"><span class="sr-only">Actions</span></th></tr></thead>
+        <thead><tr><th>Front</th><th>Back</th><th>Created</th><th class="table__actions"><span class="sr-only">Actions</span></th></tr>  <tr class="filter-row">
+            <td><input v-model="filters.front" class="field" type="search" placeholder="Contains…" aria-label="Filter question"></td>
+            <td><input v-model="filters.back" class="field" type="search" placeholder="Contains…" aria-label="Filter answer"></td>
+            <td><div class="filter-fields"><input v-model="filters.createdFrom" class="field" type="date" placeholder="" aria-label="Created on or after"><input v-model="filters.createdTo" class="field" type="date" placeholder="" aria-label="Created on or before"></div></td>
+            <td></td>
+          </tr>
+        </thead>
         <tbody>
           <tr v-for="card in cards" :key="card.id">
-            <td class="table__title">{{ card.front }}</td>
-            <td>{{ card.back }}</td>
+            <td>
+              <span class="table__title">{{ card.front }}</span>
+              <button v-if="card.front_image_url" class="thumb image-preview" type="button" aria-label="Open question image" @click="openImage(card.front_image_url, card.front)">
+                <img :src="card.front_image_url" alt="Question image">
+              </button>
+            </td>
+            <td>
+              <span>{{ card.back }}</span>
+              <button v-if="card.back_image_url" class="thumb image-preview" type="button" aria-label="Open answer image" @click="openImage(card.back_image_url, card.back)">
+                <img :src="card.back_image_url" alt="Answer image">
+              </button>
+            </td>
             <td class="num muted">{{ new Date(card.created_at).toLocaleDateString() }}</td>
 
             <td class="table__actions">
-              <button class="icon-btn" type="button" :aria-label="`Edit flashcard ${card.id}`" @click="onFlashcardEditClick(card)">
+              <button v-if="isTeacher || isSuperuser" class="icon-btn" type="button" :aria-label="`Edit flashcard ${card.id}`" @click="onFlashcardEditClick(card)">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z" /></svg>
               </button>
-              <button class="icon-btn" type="button" :aria-label="`Delete flashcard ${card.id}`" @click="onRemoveClick(card)">
+              <button v-if="isTeacher || isSuperuser" class="icon-btn" type="button" :aria-label="`Delete flashcard ${card.id}`" @click="onRemoveClick(card)">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9" /></svg>
               </button>
             </td>
@@ -220,7 +310,7 @@ onBeforeMount(() => {
     </div>
   </section>
 
-  <BaseModal v-if="flashcardToEdit" @close="flashcardToEdit = null">
+  <BaseModal v-if="flashcardToEdit && (isTeacher || isSuperuser)" @close="flashcardToEdit = null">
     <template #title>Edit flashcard</template>
     <form id="edit-flashcard-form" class="label" @submit.prevent.stop="onUpdateFlashcard">
       <label class="label">Front<input v-model="flashcardToEdit.front" class="input" type="text" maxlength="100" required></label>
@@ -228,17 +318,29 @@ onBeforeMount(() => {
         <span>Front image <span class="hint">(optional)</span></span>
         <input class="input" style="height: auto; padding: 8px 10px" type="file" name="front_image" accept="image/*">
       </label>
+      <button v-if="flashcardToEdit.front_image_url" class="btn btn--sm" type="button" @click="openImage(flashcardToEdit.front_image_url, flashcardToEdit.front)">View current question image</button>
       <label class="label">Back<input v-model="flashcardToEdit.back" class="input" type="text" maxlength="100" required></label>
       <label class="label">
         <span>Back image <span class="hint">(optional)</span></span>
         <input class="input" style="height: auto; padding: 8px 10px" type="file" name="back_image" accept="image/*">
       </label>
+      <button v-if="flashcardToEdit.back_image_url" class="btn btn--sm" type="button" @click="openImage(flashcardToEdit.back_image_url, flashcardToEdit.back)">View current answer image</button>
     </form>
     <template #footer>
       <button class="btn" type="button" @click="flashcardToEdit = null">Cancel</button>
       <button class="btn btn--primary" type="submit" form="edit-flashcard-form">Save changes</button>
     </template>
   </BaseModal>
+
+  <div v-if="imageViewer" class="lightbox" role="dialog" aria-modal="true" aria-label="Image preview">
+    <div class="lightbox__top">
+      <span>{{ imageViewer.caption }}</span>
+      <button class="lightbox__btn" type="button" aria-label="Close image" @click="imageViewer = null">✕</button>
+    </div>
+    <div class="lightbox__stage" @click.self="imageViewer = null">
+      <div class="lightbox__img"><img :src="imageViewer.src" :alt="imageViewer.caption"></div>
+    </div>
+  </div>
 </template>
 
 <style scoped>

@@ -53,32 +53,102 @@ onBeforeMount(() => {
 </script>
 
 <template>
+  <!-- UI contract for tasks 5, 7, 8 (script blocks deliberately unchanged):
+    stats: { profiles, teachers, students, sm2, fsrs, avatars } from backend aggregate actions, across all matching rows before pagination.
+    filters: { owner, id, avatar, user, role, srs }; empty string means no filter.
+    isTeacher, isSuperuser: boolean; users: { id, name }[] for the owner selector.
+    applyFilters(), clearFilters(): update API query params and reset to page 1 using the existing Axios/watch pattern.
+    Backend: enforce creator ownership, permit superuser cross-user access, and apply filters before pagination/aggregation.
+    Dates/ranges and JSON/image-presence filters require backend support. Do not filter only the current page.
+  -->
   <header class="page-header">
     <div class="page-header__titles">
       <span class="crumbs">Manage / Profiles</span>
-      <h1 class="page-title">Profiles</h1>
+      <h1 class="page-title">{{ isTeacher || isSuperuser ? 'Profiles' : 'My avatar' }}</h1>
+    </div>
+    <div class="page-header__actions">
+      <button class="btn btn--primary" type="button" @click="openMyAvatarHistory">My avatar history</button>
     </div>
   </header>
 
+  <section v-if="isTeacher || isSuperuser" class="stats-grid" aria-label="Statistics">
+    <div class="stat">
+      <span class="stat__label">Profiles</span>
+      <span class="stat__value">{{ stats.profiles }}</span>
+      <span class="stat__sub">COUNT(profile)</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Teachers</span>
+      <span class="stat__value">{{ stats.teachers }}</span>
+      <span class="stat__sub">role = teacher</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Students</span>
+      <span class="stat__value">{{ stats.students }}</span>
+      <span class="stat__sub">role = student</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">On SM-2</span>
+      <span class="stat__value">{{ stats.sm2 }}</span>
+      <span class="stat__sub">algorithm assignment</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">On FSRS</span>
+      <span class="stat__value">{{ stats.fsrs }}</span>
+      <span class="stat__sub">algorithm assignment</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Avatar images</span>
+      <span class="stat__value">{{ stats.avatars }}</span>
+      <span class="stat__sub">COUNT(avatar)</span>
+    </div>
+  </section>
+
+
   <div v-if="error" class="alert alert--error" role="alert">{{ error }}</div>
-  <section class="card card--flush" :aria-busy="loading">
+  <section v-if="isTeacher || isSuperuser" class="card card--flush" :aria-busy="loading">
     <div class="table-toolbar">
       <span class="muted">Profiles</span>
       <span class="num muted">{{ profiles.length }} of {{ total }} records</span>
     </div>
+  <div v-if="isSuperuser" class="table-toolbar">
+    <label class="label label--inline">Owner
+      <select v-model="filters.owner" class="input">
+        <option value="">All users</option>
+        <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option>
+      </select>
+    </label>
+  </div>
+  <div class="filter-actions">
+    <button class="btn btn--sm" type="button" @click="applyFilters">Apply filters</button>
+    <button class="btn btn--sm" type="button" @click="clearFilters">Clear filters</button>
+  </div>
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th>ID</th><th>User ID</th><th>Role</th><th>Algorithm</th></tr></thead>
+        <thead><tr><th>ID</th><th>Avatar</th><th>User ID</th><th>Role</th><th>Algorithm</th></tr>  <tr class="filter-row">
+            <td><input v-model="filters.id" class="field" type="number" placeholder="ID" aria-label="Filter profile ID"></td>
+            <td><select v-model="filters.avatar" class="field" aria-label="Filter avatar"><option value="">Any image</option><option value="yes">With image</option><option value="no">Without image</option></select></td>
+            <td><input v-model="filters.user" class="field" type="number" placeholder="User ID" aria-label="Filter user ID"></td>
+            <td><select v-model="filters.role" class="field" aria-label="Filter role"><option value="">Any</option><option :value="0">Undefined</option><option :value="1">Teacher</option><option :value="2">Student</option></select></td>
+            <td><select v-model="filters.srs" class="field" aria-label="Filter algorithm"><option value="">Any</option><option :value="1">SM-2</option><option :value="2">FSRS</option></select></td>
+          </tr>
+        </thead>
         <tbody>
           <tr v-for="p in profiles" :key="p.id">
             <td class="num">{{ p.id }}</td>
+            <td>
+              <button class="thumb avatar-thumb" type="button" :aria-label="`Manage avatars for profile ${p.id}`" @click="openAvatarHistory(p)">
+                <img v-if="p.avatar_url" :src="p.avatar_url" alt="Profile avatar">
+                <span v-else aria-hidden="true">{{ p.user ?? p.id }}</span>
+              </button>
+            </td>
             <td class="num">{{ p.user ?? '—' }}</td>
             <td>{{ p.role === 1 ? 'Teacher' : p.role === 2 ? 'Student' : 'Undefined' }}</td>
             <td>{{ p.srs === 1 ? 'SM-2' : p.srs === 2 ? 'FSRS' : 'Unassigned' }}</td>
           </tr>
-          <tr v-if="loading"><td colspan="4" class="table__empty" role="status">Loading profiles…</td></tr>
-          <tr v-else-if="!error && !profiles.length"><td colspan="4" class="table__empty">No profiles yet.</td></tr>
-          <tr v-else-if="error && !profiles.length"><td colspan="4" class="table__empty">Profiles could not be loaded.</td></tr>
+          <tr v-if="loading"><td colspan="5" class="table__empty" role="status">Loading profiles…</td></tr>
+          <tr v-else-if="!error && !profiles.length"><td colspan="5" class="table__empty">No profiles yet.</td></tr>
+          <tr v-else-if="error && !profiles.length"><td colspan="5" class="table__empty">Profiles could not be loaded.</td></tr>
         </tbody>
       </table>
     </div>
@@ -92,4 +162,63 @@ onBeforeMount(() => {
       </nav>
     </div>
   </section>
+
+  <!-- Avatar/album UI contract (tasks 3, 4):
+    openMyAvatarHistory(): load the signed-in user's own profile and history; students must not request the teacher-only profile list.
+    Extend Profile with avatar_url: string | null. avatarProfile: Profile | null; openAvatarHistory(profile) selects it and loads all its photos.
+    avatars: { id, src, uploaded_at, is_current }[]; avatarStats: { count, firstUploaded, lastUploaded } from backend aggregates.
+    onAvatarPicked(event), onAvatarReplaced(event): upload a File using FormData; refresh current avatar and the retained history.
+    onAvatarUse(photo), onAvatarDelete(photo): update/remove through APIs, then refresh the album/profile.
+    imageViewer: { src, caption } | null; openImage(src, caption) sets it.
+    Backend: add a Profile image field plus an avatar-history model with FK to Profile; authorise access server-side.
+    Keep historical images when changing the current avatar. Profile becomes the second image-bearing model after Flashcard.
+  -->
+  <section v-if="avatarProfile" class="card" aria-label="Avatar history">
+    <div class="card__head">
+      <div>
+        <h2 class="section-title">Avatar history</h2>
+        <p class="section-sub">Profile #{{ avatarProfile.id }} · User #{{ avatarProfile.user ?? 'Unassigned' }}</p>
+      </div>
+      <button class="btn btn--sm" type="button" @click="avatarProfile = null">Close</button>
+    </div>
+    <div class="avatar-editor">
+      <button v-if="avatarProfile.avatar_url" class="thumb avatar-current" type="button" aria-label="Open current avatar" @click="openImage(avatarProfile.avatar_url, 'Current avatar')">
+        <img :src="avatarProfile.avatar_url" alt="Current avatar">
+      </button>
+      <div v-else class="avatar avatar-current" aria-label="No avatar">{{ avatarProfile.user ?? avatarProfile.id }}</div>
+      <div class="page-header__actions">
+        <label class="btn btn--primary">Upload new avatar<input class="sr-only" type="file" accept="image/*" @change="onAvatarPicked"></label>
+        <label v-if="avatarProfile.avatar_url" class="btn">Replace current image<input class="sr-only" type="file" accept="image/*" @change="onAvatarReplaced"></label>
+      </div>
+    </div>
+    <div class="album-summary">
+      <span class="num">{{ avatarStats.count }} photos</span>
+      <span class="hint">First uploaded: {{ avatarStats.firstUploaded ?? '—' }}</span>
+      <span class="hint">Latest upload: {{ avatarStats.lastUploaded ?? '—' }}</span>
+    </div>
+    <p class="hint">Scroll horizontally to browse previous avatars. Select a photo to view it full size.</p>
+    <div class="avatar-history" role="list" aria-label="Previous avatars" tabindex="0">
+      <figure v-for="photo in avatars" :key="photo.id" class="avatar-history__item" role="listitem">
+        <button class="avatar-history__photo" :class="{ 'is-current': photo.is_current }" type="button" :aria-label="`Open avatar from ${photo.uploaded_at}`" @click="openImage(photo.src, 'Avatar · ' + photo.uploaded_at)">
+          <img :src="photo.src" alt="Previous avatar" loading="lazy">
+        </button>
+        <figcaption class="hint">{{ new Date(photo.uploaded_at).toLocaleDateString() }}<span v-if="photo.is_current"> · Current</span></figcaption>
+        <div class="avatar-history__actions">
+          <button class="btn btn--sm" type="button" :disabled="photo.is_current" @click="onAvatarUse(photo)">Use avatar</button>
+          <button class="btn btn--link" type="button" @click="onAvatarDelete(photo)">Delete</button>
+        </div>
+      </figure>
+      <p v-if="!avatars.length" class="muted">No avatar history yet.</p>
+    </div>
+  </section>
+
+  <div v-if="imageViewer" class="lightbox" role="dialog" aria-modal="true" aria-label="Image preview">
+    <div class="lightbox__top">
+      <span>{{ imageViewer.caption }}</span>
+      <button class="lightbox__btn" type="button" aria-label="Close image" @click="imageViewer = null">✕</button>
+    </div>
+    <div class="lightbox__stage" @click.self="imageViewer = null">
+      <div class="lightbox__img"><img :src="imageViewer.src" :alt="imageViewer.caption"></div>
+    </div>
+  </div>
 </template>

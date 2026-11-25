@@ -1,4 +1,7 @@
+from django.db.models import Count, Avg, Min, Q
+from django.db.models.functions import Length
 from django.shortcuts import get_object_or_404
+from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
 from fsrs import Scheduler as FSRSScheduler, Rating
 from sm_2 import Scheduler as SM2Scheduler
@@ -6,6 +9,7 @@ from rest_framework import viewsets, permissions, mixins
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from flashcards.filters import DeckFilter, FlashcardFilter
 from flashcards.models import Deck, Flashcard, Discipline, Group, Profile, ReviewLog
 from flashcards.serialisers import DeckSerializer, FlashcardSerializer, DisciplineSerializer, ReviewSerializer, \
     GroupSerializer, ProfileSerializer, ReviewLogSerializer
@@ -72,6 +76,8 @@ SM2_QUALITY = {Rating.Again: 1, Rating.Hard: 3, Rating.Good: 4, Rating.Easy: 5}
 class FlashcardViewSet(viewsets.ModelViewSet):
     serializer_class = FlashcardSerializer
     permission_classes = [permissions.IsAuthenticated]
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = FlashcardFilter
 
     def get_queryset(self):
         deck = get_object_or_404(Deck, pk=self.kwargs["deck_pk"])
@@ -133,6 +139,23 @@ class DeckViewSet(mixins.ListModelMixin,
     queryset = Deck.objects.all()
     serializer_class = DeckSerializer
     permission_classes = [permissions.IsAuthenticated]
+
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = DeckFilter
+
+    @action(detail=True, methods=["get"], url_path="stats", permission_classes=[permissions.IsAuthenticated, IsTeacher])
+    def deck_stats(self, request, pk=None):
+        deck = self.get_object()
+
+        review_stats = ReviewLog.objects.filter(
+            card__deck=deck,
+            user__profile__role=Profile.Role.student,
+        ).aggregate(
+            reviews=Count("pk"),
+            students=Count("user_id", distinct=True),
+            reviewedCards=Count("card_id", distinct=True),
+        )
+        return Response(review_stats)
 
 # instead we create decks here
 class DisciplineDeckViewSet(mixins.ListModelMixin,

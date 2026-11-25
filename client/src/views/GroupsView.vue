@@ -108,6 +108,14 @@ import {computed, onBeforeMount, ref, watch} from "vue";
 </script>
 
 <template>
+  <!-- UI contract for tasks 5, 7, 8 (script blocks deliberately unchanged):
+    stats: { groups, minYear, maxYear, avgYear } from backend aggregate actions, across all matching rows before pagination.
+    filters: { owner, name, year, createdFrom, createdTo }; empty string means no filter.
+    isTeacher, isSuperuser: boolean; users: { id, name }[] for the owner selector.
+    applyFilters(), clearFilters(): update API query params and reset to page 1 using the existing Axios/watch pattern.
+    Backend: enforce creator ownership, permit superuser cross-user access, and apply filters before pagination/aggregation.
+    Dates/ranges and JSON/image-presence filters require backend support. Do not filter only the current page.
+  -->
   <header class="page-header">
     <div class="page-header__titles">
       <span class="crumbs">Manage / Groups</span>
@@ -115,7 +123,31 @@ import {computed, onBeforeMount, ref, watch} from "vue";
     </div>
   </header>
 
-  <section class="card">
+  <section class="stats-grid" aria-label="Statistics">
+    <div class="stat">
+      <span class="stat__label">Groups</span>
+      <span class="stat__value">{{ stats.groups }}</span>
+      <span class="stat__sub">COUNT(group)</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Earliest year</span>
+      <span class="stat__value">{{ stats.minYear }}</span>
+      <span class="stat__sub">MIN(year)</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Latest year</span>
+      <span class="stat__value">{{ stats.maxYear }}</span>
+      <span class="stat__sub">MAX(year)</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Average year</span>
+      <span class="stat__value">{{ stats.avgYear }}</span>
+      <span class="stat__sub">AVG(year)</span>
+    </div>
+  </section>
+
+
+  <section v-if="isTeacher || isSuperuser" class="card">
     <h2 class="section-title">New group</h2>
     <form class="label" @submit.prevent.stop="onGroupAdd">
       <label class="label">Name<input v-model="groupToAdd.name" class="input" type="text" maxlength="100" required></label>
@@ -131,9 +163,27 @@ import {computed, onBeforeMount, ref, watch} from "vue";
       <span class="muted">Group list</span>
       <span class="num muted">{{ groups.length }} of {{ total }} groups</span>
     </div>
+  <div v-if="isSuperuser" class="table-toolbar">
+    <label class="label label--inline">Owner
+      <select v-model="filters.owner" class="input">
+        <option value="">All users</option>
+        <option v-for="u in users" :key="u.id" :value="u.id">{{ u.name }}</option>
+      </select>
+    </label>
+  </div>
+  <div class="filter-actions">
+    <button class="btn btn--sm" type="button" @click="applyFilters">Apply filters</button>
+    <button class="btn btn--sm" type="button" @click="clearFilters">Clear filters</button>
+  </div>
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th>Name</th><th class="right">Year</th><th>Created</th><th class="table__actions"><span class="sr-only">Actions</span></th></tr></thead>
+        <thead><tr><th>Name</th><th class="right">Year</th><th>Created</th><th class="table__actions"><span class="sr-only">Actions</span></th></tr>  <tr class="filter-row">
+            <td><input v-model="filters.name" class="field" type="search" placeholder="Contains…" aria-label="Filter group name"></td>
+            <td><input v-model="filters.year" class="field" type="number" placeholder="Year" aria-label="Filter year"></td>
+            <td><div class="filter-fields"><input v-model="filters.createdFrom" class="field" type="date" placeholder="" aria-label="Created on or after"><input v-model="filters.createdTo" class="field" type="date" placeholder="" aria-label="Created on or before"></div></td>
+            <td></td>
+          </tr>
+        </thead>
         <tbody>
           <tr v-for="g in groups" :key="g.id">
             <td class="table__title">{{ g.name }}</td>
@@ -141,10 +191,10 @@ import {computed, onBeforeMount, ref, watch} from "vue";
             <td class="num muted">{{ new Date(g.created_at).toLocaleDateString() }}</td>
 
             <td class="table__actions">
-              <button class="icon-btn" type="button" :aria-label="`Edit group ${g.id}`" @click="onGroupEditClick(g)">
+              <button v-if="isTeacher || isSuperuser" class="icon-btn" type="button" :aria-label="`Edit group ${g.id}`" @click="onGroupEditClick(g)">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z" /></svg>
               </button>
-              <button class="icon-btn" type="button" :aria-label="`Delete group ${g.id}`" @click="onRemoveClick(g)">
+              <button v-if="isTeacher || isSuperuser" class="icon-btn" type="button" :aria-label="`Delete group ${g.id}`" @click="onRemoveClick(g)">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9" /></svg>
               </button>
             </td>
@@ -165,7 +215,7 @@ import {computed, onBeforeMount, ref, watch} from "vue";
     </div>
   </section>
 
-  <BaseModal v-if="groupToEdit" @close="groupToEdit = null">
+  <BaseModal v-if="groupToEdit && (isTeacher || isSuperuser)" @close="groupToEdit = null">
     <template #title>Edit group</template>
     <form id="edit-group-form" class="label" @submit.prevent.stop="onUpdateGroup">
       <label class="label">Name<input v-model="groupToEdit.name" class="input" type="text" maxlength="100" required></label>
