@@ -19,6 +19,27 @@
 import BaseModal from '../components/BaseModal.vue'
 import {ref, onBeforeMount, computed, watch} from 'vue'
   import axios from 'axios'
+  import useProfileStore from "@/stores/profileStore.ts";
+  import {storeToRefs} from "pinia";
+
+  const profileStore = useProfileStore()
+  const { isTeacher, isSuperuser } = storeToRefs(profileStore)
+
+  interface Stats {
+    disciplines: number | '—'
+    decks: number | '—'
+    groups: number | '—'
+  }
+
+  interface Filters {
+    owner: number | ''
+    name: string
+    description: string
+    teacher: string
+    group: number | ''
+    createdFrom: string
+    createdTo: string
+  }
 
   interface Discipline {
     id: number
@@ -44,12 +65,53 @@ import {ref, onBeforeMount, computed, watch} from 'vue'
   const page = ref(1)
   const pageSize = 10
 
+  const stats = ref<Stats>({
+    disciplines: '—',
+    decks: '—',
+    groups: '—',
+  })
+
+  const filters = ref<Filters>({
+    owner: '',
+    name: '',
+    description: '',
+    teacher: '',
+    group: '',
+    createdFrom: '',
+    createdTo: '',
+  })
+
+  const emptyFilters = { ...filters.value }
+  const appliedFilters = ref({ ...emptyFilters })
+
+  function applyFilters() {
+    appliedFilters.value = { ...filters.value }
+
+    if (page.value === 1) {
+      fetchDisciplines()
+    } else {
+      page.value = 1 // The existing watcher calls fetchDisciplines()
+    }
+  }
+
+  function clearFilters() {
+    filters.value = { ...emptyFilters }
+    applyFilters()
+  }
+
   async function fetchDisciplines() {
     loading.value = true
 
     const r = await axios.get('/api/disciplines/', {
       params: {
         page: page.value,
+        owner: appliedFilters.value.owner || undefined,
+        name: appliedFilters.value.name.trim() || undefined,
+        description: appliedFilters.value.description.trim() || undefined,
+        teacher: appliedFilters.value.teacher.trim() || undefined,
+        group: appliedFilters.value.group || undefined,
+        createdFrom: appliedFilters.value.createdFrom || undefined,
+        createdTo: appliedFilters.value.createdTo || undefined,
       },
     })
 

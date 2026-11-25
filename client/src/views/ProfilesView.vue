@@ -1,12 +1,36 @@
 <script setup lang="ts">
 import { computed, onBeforeMount, ref, watch } from 'vue'
 import axios from 'axios'
+import useProfileStore from "@/stores/profileStore.ts";
+import {storeToRefs} from "pinia";
+
+const profileStore = useProfileStore()
+const { isTeacher, isSuperuser } = storeToRefs(profileStore)
+
+interface Stats {
+  profiles: number | '—'
+  teachers: number | '—'
+  students: number | '—'
+  sm2: number | '—'
+  fsrs: number | '—'
+  avatars: number | '—'
+}
+
+interface Filters {
+  owner: number | ''
+  id: number | ''
+  avatar: 'yes' | 'no' | ''
+  user: number | ''
+  role: number | ''
+  srs: number | ''
+}
 
 interface Profile {
   id: number
   user: number | null
   role: number
   srs: number | null
+  avatar_url?: string
 }
 
 const profiles = ref<Profile[]>([])
@@ -17,6 +41,48 @@ const error = ref<string | null>(null)
 const total = ref(0)
 const page = ref(1)
 const pageSize = 10
+
+const stats = ref<Stats>({
+  profiles: '—',
+  teachers: '—',
+  students: '—',
+  sm2: '—',
+  fsrs: '—',
+  avatars: '—',
+})
+
+const filters = ref<Filters>({
+  owner: '',
+  id: '',
+  avatar: '',
+  user: '',
+  role: '',
+  srs: '',
+})
+
+const emptyFilters = { ...filters.value }
+const appliedFilters = ref({ ...emptyFilters })
+
+function applyFilters() {
+  appliedFilters.value = { ...filters.value }
+
+  if (page.value === 1) {
+    fetchProfiles()
+  } else {
+    page.value = 1 // The existing watcher calls fetchProfiles()
+  }
+}
+
+function clearFilters() {
+  filters.value = { ...emptyFilters }
+  applyFilters()
+}
+
+const imageViewer = ref<{ src: string; caption: string } | null>(null)
+
+function openImage(src: string, caption: string) {
+  imageViewer.value = { src, caption }
+}
 
 const pages = computed(() => {
   const pagesCount = Math.max(1, Math.ceil(total.value / pageSize))
@@ -34,6 +100,12 @@ async function fetchProfiles() {
   const r = await axios.get('/api/profiles/', {
     params: {
       page: page.value,
+      owner: appliedFilters.value.owner || undefined,
+      id: appliedFilters.value.id || undefined,
+      avatar: appliedFilters.value.avatar || undefined,
+      user: appliedFilters.value.user || undefined,
+      role: appliedFilters.value.role.toString() || undefined,
+      srs: appliedFilters.value.srs || undefined,
     },
   })
 

@@ -18,6 +18,28 @@
 import BaseModal from '../components/BaseModal.vue'
 import { onBeforeMount, ref, computed, watch } from 'vue'
 import axios from 'axios'
+import useProfileStore from "@/stores/profileStore.ts";
+import {storeToRefs} from "pinia";
+
+const profileStore = useProfileStore()
+const { isTeacher, isSuperuser } = storeToRefs(profileStore)
+
+interface Stats {
+  decks: number | '—'
+  cards: number | '—'
+  avgCards: number | '—'
+  reviews7d: number | '—'
+  reviews7dDelta: string | number
+}
+
+interface Filters {
+  owner: number | ''
+  title: string
+  description: string
+  discipline: number | ''
+  createdFrom: string
+  createdTo: string
+}
 
 interface Deck {
   id: number
@@ -46,6 +68,41 @@ const decks = ref<Deck[]>([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = 10
+
+const stats = ref<Stats>({
+  decks: '—',
+  cards: '—',
+  avgCards: '—',
+  reviews7d: '—',
+  reviews7dDelta: '—',
+})
+
+const filters = ref<Filters>({
+  owner: '',
+  title: '',
+  description: '',
+  discipline: '',
+  createdFrom: '',
+  createdTo: '',
+})
+
+const emptyFilters = { ...filters.value }
+const appliedFilters = ref({ ...emptyFilters })
+
+function applyFilters() {
+  appliedFilters.value = { ...filters.value }
+
+  if (page.value === 1) {
+    fetchDecks()
+  } else {
+    page.value = 1 // The existing watcher calls fetchDecks()
+  }
+}
+
+function clearFilters() {
+  filters.value = { ...emptyFilters }
+  applyFilters()
+}
 const loading = ref(false)
 const error = ref<string | null>(null)
 
@@ -64,6 +121,12 @@ async function fetchDecks() {
   const r = await axios.get('/api/decks/', {
     params: {
       page: page.value,
+      owner: appliedFilters.value.owner || undefined,
+      title: appliedFilters.value.title.trim() || undefined,
+      description: appliedFilters.value.description.trim() || undefined,
+      discipline: appliedFilters.value.discipline || undefined,
+      createdFrom: appliedFilters.value.createdFrom || undefined,
+      createdTo: appliedFilters.value.createdTo || undefined,
     },
   })
   decks.value = r.data.results

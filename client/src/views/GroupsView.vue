@@ -16,6 +16,26 @@
 import BaseModal from '../components/BaseModal.vue'
 import {computed, onBeforeMount, ref, watch} from "vue";
   import axios from "axios";
+  import useProfileStore from "@/stores/profileStore.ts";
+  import {storeToRefs} from "pinia";
+
+  const profileStore = useProfileStore()
+  const { isTeacher, isSuperuser } = storeToRefs(profileStore)
+
+  interface Stats {
+    groups: number | '—'
+    minYear: number | '—'
+    maxYear: number | '—'
+    avgYear: number | '—'
+  }
+
+  interface Filters {
+    owner: number | ''
+    name: string
+    year: number | ''
+    createdFrom: string
+    createdTo: string
+  }
 
   interface Group {
     id: number
@@ -41,6 +61,39 @@ import {computed, onBeforeMount, ref, watch} from "vue";
   const page = ref(1)
   const pageSize = 10
 
+  const stats = ref<Stats>({
+    groups: '—',
+    minYear: '—',
+    maxYear: '—',
+    avgYear: '—',
+  })
+
+  const filters = ref<Filters>({
+    owner: '',
+    name: '',
+    year: '',
+    createdFrom: '',
+    createdTo: '',
+  })
+
+  const emptyFilters = { ...filters.value }
+  const appliedFilters = ref({ ...emptyFilters })
+
+  function applyFilters() {
+    appliedFilters.value = { ...filters.value }
+
+    if (page.value === 1) {
+      fetchGroups()
+    } else {
+      page.value = 1 // The existing watcher calls fetchGroups()
+    }
+  }
+
+  function clearFilters() {
+    filters.value = { ...emptyFilters }
+    applyFilters()
+  }
+
   const pages = computed(() => {
     const pagesCount = Math.max(1, Math.ceil(total.value / pageSize))
 
@@ -57,6 +110,11 @@ import {computed, onBeforeMount, ref, watch} from "vue";
     const r = await axios.get('/api/groups/', {
       params: {
         page: page.value,
+        owner: appliedFilters.value.owner || undefined,
+        name: appliedFilters.value.name.trim() || undefined,
+        year: appliedFilters.value.year.toString() || undefined,
+        createdFrom: appliedFilters.value.createdFrom || undefined,
+        createdTo: appliedFilters.value.createdTo || undefined,
       },
     })
 

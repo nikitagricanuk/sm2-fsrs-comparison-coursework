@@ -1,6 +1,39 @@
 <script setup lang="ts">
 // Original markup and script: git commit 8799320, same file path.
-// Expects in scope: nothing; this stage uses static navigation links only.
+
+import { ref } from 'vue'
+import useProfileStore from "@/stores/profileStore.ts";
+import {storeToRefs} from "pinia";
+
+const profileStore = useProfileStore()
+const { isAuthenticated, isTeacher, isSuperuser } = storeToRefs(profileStore)
+
+interface Deck {
+  id: number
+  title: string
+  description: string
+  discipline_name: string
+  teacher_name: string
+  cards_count: number
+  due_count: number
+}
+
+interface Stats {
+  decks: number | '—'
+  cards: number | '—'
+  dueToday: number | '—'
+  reviewsWeek: number | '—'
+}
+
+const myDecks = ref<Deck[]>([])
+const studentStats = ref<Stats>({
+  decks: '—',
+  cards: '—',
+  dueToday: '—',
+  reviewsWeek: '—',
+})
+const loading = ref(false)
+const error = ref<string | null>(null)
 </script>
 
 <template>

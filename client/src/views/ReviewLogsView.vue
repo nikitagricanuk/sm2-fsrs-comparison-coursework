@@ -1,6 +1,31 @@
 <script setup lang="ts">
 import { computed, onBeforeMount, ref, watch } from 'vue'
 import axios from 'axios'
+import useProfileStore from "@/stores/profileStore.ts";
+import {storeToRefs} from "pinia";
+
+const profileStore = useProfileStore()
+const { isSuperuser } = storeToRefs(profileStore)
+
+interface Stats {
+  reviews: number | '—'
+  today: number | '—'
+  passRate: string | number
+  sm2Share: string | number
+  fsrsShare: string | number
+}
+
+interface Filters {
+  owner: number | ''
+  id: number | ''
+  card: number | ''
+  user: number | ''
+  algorithm: number | ''
+  rating: number | ''
+  from: string
+  to: string
+  logData: string
+}
 
 interface ReviewLog {
   id: number
@@ -21,6 +46,44 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = 10
 
+const stats = ref<Stats>({
+  reviews: '—',
+  today: '—',
+  passRate: '—',
+  sm2Share: '—',
+  fsrsShare: '—',
+})
+
+const filters = ref<Filters>({
+  owner: '',
+  id: '',
+  card: '',
+  user: '',
+  algorithm: '',
+  rating: '',
+  from: '',
+  to: '',
+  logData: '',
+})
+
+const emptyFilters = { ...filters.value }
+const appliedFilters = ref({ ...emptyFilters })
+
+function applyFilters() {
+  appliedFilters.value = { ...filters.value }
+
+  if (page.value === 1) {
+    fetchLogs()
+  } else {
+    page.value = 1 // The existing watcher calls fetchLogs()
+  }
+}
+
+function clearFilters() {
+  filters.value = { ...emptyFilters }
+  applyFilters()
+}
+
 const pages = computed(() => {
   const pagesCount = Math.max(1, Math.ceil(total.value / pageSize))
 
@@ -37,6 +100,15 @@ async function fetchLogs() {
   const r = await axios.get('/api/review-logs/', {
     params: {
       page: page.value,
+      owner: appliedFilters.value.owner || undefined,
+      id: appliedFilters.value.id || undefined,
+      card: appliedFilters.value.card || undefined,
+      user: appliedFilters.value.user || undefined,
+      algorithm: appliedFilters.value.algorithm || undefined,
+      rating: appliedFilters.value.rating || undefined,
+      from: appliedFilters.value.from || undefined,
+      to: appliedFilters.value.to || undefined,
+      logData: appliedFilters.value.logData.trim() || undefined,
     },
   })
 

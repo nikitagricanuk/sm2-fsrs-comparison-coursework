@@ -1,6 +1,28 @@
 <script setup lang="ts">
 // Original markup and script: git commit 8799320, same file path.
-// Expects in scope: nothing at this stage; study sessions are deferred.
+
+import { ref } from 'vue'
+
+interface Deck {
+  id: number
+  title: string
+  discipline_name: string
+}
+
+interface Flashcard {
+  id: number
+  front: string
+  front_image_url: string
+  back: string
+  back_image_url: string
+}
+
+const deck = ref<Deck | null>(null)
+const card = ref<Flashcard | null>(null)
+const myDecks = ref<Deck[]>([])
+const loading = ref(false)
+const error = ref<string | null>(null)
+const total = ref(0)
 </script>
 
 <template>

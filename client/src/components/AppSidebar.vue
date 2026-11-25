@@ -7,6 +7,8 @@
 
   const {
     isAuthenticated,
+    isTeacher,
+    isSuperuser,
     userName,
   } = storeToRefs(profileStore)
 
