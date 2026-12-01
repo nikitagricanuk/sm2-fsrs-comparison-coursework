@@ -124,6 +124,39 @@ class Deck(models.Model):
     def __str__(self):
         return f'{self.title}'
 
+class Test(models.Model):
+    name = models.CharField(max_length=100)
+    description = models.TextField()
+    discipline = models.ForeignKey('Discipline', on_delete=models.CASCADE, related_name='tests')
+    created_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return f'{self.name}'
+
+class Question(models.Model):
+    text = models.TextField()
+    test = models.ForeignKey('Test', on_delete=models.CASCADE, related_name='questions')
+    created_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return f'{self.text}'
+
+class Answer(models.Model):
+    question = models.ForeignKey(
+        Question, on_delete=models.CASCADE, related_name="answers"
+    )
+    text = models.TextField()
+    is_correct = models.BooleanField(default=False)
+
+
+class TestAttempt(models.Model):
+    test = models.ForeignKey(Test, on_delete=models.CASCADE, related_name="attempts")
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    correct_count = models.PositiveIntegerField()
+    question_count = models.PositiveIntegerField()
+    passed = models.BooleanField()
+    submitted_at = models.DateTimeField(auto_now_add=True)
+
 class Group(models.Model):
     name = models.CharField(max_length=100)
     year = models.SmallIntegerField()

@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from flashcards.models import Deck, Group, Discipline, Flashcard, Profile, ReviewLog
+from flashcards.models import Deck, Group, Discipline, Flashcard, Profile, ReviewLog, Test
 
 
 class DeckSerializer(serializers.ModelSerializer):
@@ -58,3 +58,9 @@ class ReviewLogSerializer(serializers.ModelSerializer):
         model = ReviewLog
         fields = ["id", "card", "user", "algorithm", "rating", "reviewed_at", "log_data"]
         read_only_fields = fields
+
+class TestSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Test
+        fields = ["id", "name", "description", "discipline", "created_at"]
+        read_only_fields = ["discipline", "created_at"]

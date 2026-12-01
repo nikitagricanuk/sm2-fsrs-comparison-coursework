@@ -62,6 +62,8 @@ const avatarStats = ref({
   lastUploaded: '',
 })
 
+const canEditAvatarHistory = ref(false)
+
 async function openMyAvatarHistory() {
   const r = await axios.get('/api/profile/avatars/')
   avatarProfile.value = r.data.profile
@@ -168,6 +170,43 @@ async function fetchOwners() {
   owners.value = r.data
 }
 
+async function openAvatarHistory(profile: Profile) {
+  const r = await axios.get(`/api/profiles/${profile.id}/avatars/`)
+  avatarProfile.value = r.data.profile
+  avatars.value = r.data.avatars
+  avatarStats.value = r.data.stats
+  canEditAvatarHistory.value = r.data.can_edit
+}
+
+async function onAvatarReplaced() {
+  if (!avatarProfile.value) return
+
+  const formData = new FormData()
+
+  const file = profileImageRef.value?.files?.[0]
+  if (!file) return
+
+  formData.append('profile_image', file)
+
+  await axios.put(`/api/profiles/${avatarProfile.value.id}/update-avatar/`, formData)
+  await openAvatarHistory(avatarProfile.value)
+}
+
+async function onAvatarUse(photo: Avatar) {
+  if (!avatarProfile.value) return
+
+  await axios.put(`/api/profiles/${avatarProfile.value.id}/use-avatar/`, { avatar_id: photo.id })
+  await openAvatarHistory(avatarProfile.value)
+}
+
+async function onAvatarDelete(photo: Avatar) {
+  if (!avatarProfile.value) return
+
+  await axios.delete(`/api/profiles/${avatarProfile.value.id}/delete-avatar/`, { data: { avatar_id: photo.id } })
+  await openAvatarHistory(avatarProfile.value)
+}
+
+
 onMounted(fetchOwners)
 </script>
 
@@ -256,13 +295,10 @@ onMounted(fetchOwners)
           <tr v-for="p in profiles" :key="p.id">
             <td class="num">{{ p.id }}</td>
             <td>
-              <!-- Profile row avatar previews are temporarily disabled.
-              <button class="thumb avatar-thumb" type="button" :aria-label="`Manage avatars for profile ${p.id}`" @click="openAvatarHistory(p)">
+              <button class="thumb avatar-thumb" type="button" :aria-label="`View avatar history for profile ${p.id}`" @click="openAvatarHistory(p)">
                 <img v-if="p.avatar_url" :src="p.avatar_url" alt="Profile avatar">
                 <span v-else aria-hidden="true">{{ p.user ?? p.id }}</span>
               </button>
-              -->
-              <span class="thumb avatar-thumb" aria-hidden="true">{{ p.user ?? p.id }}</span>
             </td>
             <td class="num">{{ p.user ?? '—' }}</td>
             <td>{{ p.role === 1 ? 'Teacher' : p.role === 2 ? 'Student' : 'Undefined' }}</td>
@@ -308,11 +344,9 @@ onMounted(fetchOwners)
         <img :src="avatarProfile.avatar_url" alt="Current avatar">
       </button>
       <div v-else class="avatar avatar-current" aria-label="No avatar">{{ avatarProfile.user ?? avatarProfile.id }}</div>
-      <div class="page-header__actions">
+      <div v-if="canEditAvatarHistory" class="page-header__actions">
         <label class="btn btn--primary">Upload new avatar<input class="sr-only" ref="profileImageRef" type="file" name="profile_image" accept="image/*" @change="onAvatarPicked"></label>
-        <!--
         <label v-if="avatarProfile.avatar_url" class="btn">Replace current image<input class="sr-only" type="file" accept="image/*" @change="onAvatarReplaced"></label>
-        -->
       </div>
     </div>
     <div class="album-summary">
@@ -327,12 +361,10 @@ onMounted(fetchOwners)
           <img :src="photo.src" alt="Previous avatar" loading="lazy">
         </button>
         <figcaption class="hint">{{ new Date(photo.uploaded_at).toLocaleDateString() }}<span v-if="photo.is_current"> · Current</span></figcaption>
-        <!--
-        <div class="avatar-history__actions">
+        <div v-if="canEditAvatarHistory" class="avatar-history__actions">
           <button class="btn btn--sm" type="button" :disabled="photo.is_current" @click="onAvatarUse(photo)">Use avatar</button>
           <button class="btn btn--link" type="button" @click="onAvatarDelete(photo)">Delete</button>
         </div>
-        -->
       </figure>
       <p v-if="!avatars.length" class="muted">No avatar history yet.</p>
     </div>

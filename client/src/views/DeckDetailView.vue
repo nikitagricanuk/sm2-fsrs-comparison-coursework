@@ -263,8 +263,8 @@ onBeforeMount(() => {
     <div class="table-wrap">
       <table class="table">
         <thead><tr><th>Front</th><th>Back</th><th>Created</th><th class="table__actions"><span class="sr-only">Actions</span></th></tr>  <tr class="filter-row">
-            <td><input v-model="filters.front" class="field" type="search" placeholder="Contains…" aria-label="Filter question"></td>
-            <td><input v-model="filters.back" class="field" type="search" placeholder="Contains…" aria-label="Filter answer"></td>
+            <td><input v-model="filters.front" class="field" type="search" placeholder="Front contains…" aria-label="Filter question"></td>
+            <td><input v-model="filters.back" class="field" type="search" placeholder="Back contains…" aria-label="Filter answer"></td>
             <td><div class="filter-fields"><input v-model="filters.createdFrom" class="field" type="date" placeholder="" aria-label="Created on or after"><input v-model="filters.createdTo" class="field" type="date" placeholder="" aria-label="Created on or before"></div></td>
             <td></td>
           </tr>

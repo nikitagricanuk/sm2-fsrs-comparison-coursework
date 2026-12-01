@@ -14,7 +14,7 @@
 //   Custom BaseModal replaces Bootstrap only for presentation; setting the edit ref to null closes it.
 
 import BaseModal from '../components/BaseModal.vue'
-import {computed, onBeforeMount, onMounted, ref, watch} from "vue";
+import {computed, onBeforeMount, ref, watch} from "vue";
   import axios from "axios";
   import useProfileStore from "@/stores/profileStore.ts";
   import {storeToRefs} from "pinia";
@@ -30,7 +30,6 @@ import {computed, onBeforeMount, onMounted, ref, watch} from "vue";
   }
 
   interface Filters {
-    owner: number | ''
     name: string
     year: number | ''
     createdFrom: string
@@ -69,7 +68,6 @@ import {computed, onBeforeMount, onMounted, ref, watch} from "vue";
   })
 
   const filters = ref<Filters>({
-    owner: '',
     name: '',
     year: '',
     createdFrom: '',
@@ -110,7 +108,6 @@ import {computed, onBeforeMount, onMounted, ref, watch} from "vue";
     const r = await axios.get('/api/groups/', {
       params: {
         page: page.value,
-        owner: appliedFilters.value.owner || undefined,
         name: appliedFilters.value.name.trim() || undefined,
         year: appliedFilters.value.year.toString() || undefined,
         createdFrom: appliedFilters.value.createdFrom || undefined,
@@ -163,24 +160,13 @@ import {computed, onBeforeMount, onMounted, ref, watch} from "vue";
   onBeforeMount(() => {
     fetchGroups()
   })
-
-  const owners = ref<{ id: number; username: string }[]>([])
-
-  async function fetchOwners() {
-    if (!isSuperuser.value) return
-
-    const r = await axios.get('/api/decks/owners/')
-    owners.value = r.data
-  }
-
-  onMounted(fetchOwners)
 </script>
 
 <template>
   <!-- UI contract for tasks 5, 7, 8 (script blocks deliberately unchanged):
     stats: { groups, minYear, maxYear, avgYear } from backend aggregate actions, across all matching rows before pagination.
-    filters: { owner, name, year, createdFrom, createdTo }; empty string means no filter.
-    isTeacher, isSuperuser: boolean; owners: { id, username }[] for the owner selector.
+    filters: { name, year, createdFrom, createdTo }; empty string means no filter.
+    isTeacher, isSuperuser: boolean.
     applyFilters(), clearFilters(): update API query params and reset to page 1 using the existing Axios/watch pattern.
     Backend: enforce creator ownership, permit superuser cross-user access, and apply filters before pagination/aggregation.
     Dates/ranges and JSON/image-presence filters require backend support. Do not filter only the current page.
@@ -232,14 +218,6 @@ import {computed, onBeforeMount, onMounted, ref, watch} from "vue";
       <span class="muted">Group list</span>
       <span class="num muted">{{ groups.length }} of {{ total }} groups</span>
     </div>
-  <div v-if="isSuperuser" class="table-toolbar">
-    <label class="label label--inline">Owner
-      <select v-model="filters.owner" class="input">
-        <option value="">All users</option>
-        <option v-for="u in owners" :key="u.id" :value="u.id">{{ u.username }}</option>
-      </select>
-    </label>
-  </div>
   <div class="filter-actions">
     <button class="btn btn--sm" type="button" @click="applyFilters">Apply filters</button>
     <button class="btn btn--sm" type="button" @click="clearFilters">Clear filters</button>

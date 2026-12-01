@@ -1,5 +1,6 @@
 import profile
 
+from django.db import transaction
 from django.db.models import Count, Avg, Min, Q, Max
 from django.db.models.functions import Length
 from django.shortcuts import get_object_or_404
@@ -12,10 +13,11 @@ from rest_framework import viewsets, permissions, mixins
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from flashcards.filters import DeckFilter, FlashcardFilter
-from flashcards.models import Deck, Flashcard, Discipline, Group, Profile, ReviewLog
+from flashcards.filters import DeckFilter, FlashcardFilter, DisciplineFilter, GroupFilter, ProfileFilter, \
+    ReviewLogFilter, TestFilter
+from flashcards.models import Deck, Flashcard, Discipline, Group, Profile, ReviewLog, Test
 from flashcards.serialisers import DeckSerializer, FlashcardSerializer, DisciplineSerializer, ReviewSerializer, \
-    GroupSerializer, ProfileSerializer, ReviewLogSerializer
+    GroupSerializer, ProfileSerializer, ReviewLogSerializer, TestSerializer
 
 from django.contrib.auth import authenticate
 from django.contrib.auth import login as django_login
@@ -35,6 +37,30 @@ class TeacherProfileViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Profile.objects.order_by("pk")
     serializer_class = ProfileSerializer
     permission_classes = [permissions.IsAuthenticated, IsTeacher | IsSuperuser]
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = ProfileFilter
+
+def avatar_history_response(profile, user):
+    photos = profile.avatars.order_by("-uploaded_at", "-pk")
+
+    return Response({
+        "profile": ProfileSerializer(profile).data,
+        "avatars": [
+            {
+                "id": photo.pk,
+                "src": photo.image.url,
+                "uploaded_at": photo.uploaded_at,
+                "is_current": photo.pk == profile.current_avatar_id,
+            }
+            for photo in photos
+        ],
+        "stats": photos.aggregate(
+            count=Count("pk"),
+            firstUploaded=Min("uploaded_at"),
+            lastUploaded=Max("uploaded_at"),
+        ),
+        "can_edit": profile.user_id == user.pk,
+    })
 
 class ProfileViewSet(viewsets.GenericViewSet):
     queryset = User.objects.all()
@@ -73,6 +99,31 @@ class ProfileViewSet(viewsets.GenericViewSet):
     @action(
         detail=False,
         methods=["put"],
+        url_path=r"avatars/(?P<avatar_id>\d+)/use",
+        permission_classes=[permissions.IsAuthenticated],
+    )
+    def use_avatar(self, request, avatar_id):
+        profile = request.user.profile
+        profile.current_avatar = get_object_or_404(profile.avatars.all(), pk=avatar_id)
+        profile.save(update_fields=["current_avatar"])
+        return Response(status=204)
+
+    @action(
+        detail=False,
+        methods=["delete"],
+        url_path=r"avatars/(?P<avatar_id>\d+)",
+        permission_classes=[permissions.IsAuthenticated],
+    )
+    def delete_avatar(self, request, avatar_id):
+        photo = get_object_or_404(request.user.profile.avatars.all(), pk=avatar_id)
+        image = photo.image
+        photo.delete()
+        transaction.on_commit(lambda: image.delete(save=False))
+        return Response(status=204)
+
+    @action(
+        detail=False,
+        methods=["put"],
         url_path="update-avatar",
         permission_classes=[permissions.IsAuthenticated],
     )
@@ -87,27 +138,13 @@ class ProfileViewSet(viewsets.GenericViewSet):
         avatar = request.user.profile.set_avatar(image)
         return Response({"avatar_url": avatar.image.url})
 
+    @action(detail=True, methods=["get"], url_path="avatars")
+    def avatars(self, request, pk=None):
+        return avatar_history_response(self.get_object(), request.user)
+
     @action(detail=False, methods=["get"], url_path="avatars", permission_classes=[permissions.IsAuthenticated])
     def avatars(self, request):
-        photos = request.user.profile.avatars.order_by("-uploaded_at", "-pk")
-
-        return Response({
-            "profile": ProfileSerializer(request.user.profile).data,
-            "avatars": [
-                {
-                    "id": photo.pk,
-                    "src": photo.image.url,
-                    "uploaded_at": photo.uploaded_at,
-                    "is_current": photo.pk == request.user.profile.current_avatar_id,
-                }
-                for photo in photos
-            ],
-            "stats": photos.aggregate(
-                count=Count("pk"),
-                firstUploaded=Min("uploaded_at"),
-                lastUploaded=Max("uploaded_at"),
-            ),
-        })
+        return avatar_history_response(request.user.profile, request.user)
 
 
 RATING_MAP = {
@@ -177,6 +214,8 @@ class ReviewLogViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = ReviewLogSerializer
     permission_classes = [permissions.IsAuthenticated, IsTeacher | IsSuperuser]
     queryset = ReviewLog.objects.order_by("-reviewed_at", "-pk")
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = ReviewLogFilter
 
 # no create here, delegated to disciplines
 class DeckViewSet(mixins.ListModelMixin,
@@ -223,6 +262,59 @@ class DeckViewSet(mixins.ListModelMixin,
     def owners(self, request):
         return Response(list(User.objects.order_by("username").values("id", "username")))
 
+class TestViewSet(viewsets.ModelViewSet):
+    serializer_class = TestSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = TestFilter
+
+    def get_queryset(self):
+        discipline = get_object_or_404(Discipline, pk=self.kwargs["discipline_pk"])
+        return discipline.tests.order_by("-created_at")
+
+    def perform_create(self, serializer):
+        discipline = get_object_or_404(Discipline, pk=self.kwargs["discipline_pk"])
+        serializer.save(discipline=discipline)
+
+    @action(detail=True, methods=["get"], url_path="get-questions", permission_classes=[permissions.IsAuthenticated])
+    def get_questions(self, request, discipline_pk=None, pk=None):
+        test = get_object_or_404(Test, pk=pk, discipline_id=discipline_pk)
+        questions = test.questions.order_by("id")
+        return Response({
+            "test": TestSerializer(test).data,
+            "questions": [
+                {
+                    "id": question.pk,
+                    "question_text": question.question_text,
+                    "options": question.options,
+                }
+                for question in questions
+            ]
+        })
+
+    @action(detail=True, methods=["post"], url_path="submit", permission_classes=[permissions.IsAuthenticated])
+    def submit(self, request, discipline_pk=None, pk=None):
+        test = get_object_or_404(Test, pk=pk, discipline_id=discipline_pk)
+        answers = request.data.get("answers", [])
+        if not isinstance(answers, list):
+            return Response({"error": "Answers must be a list."}, status=400)
+
+        score = 0
+        total = test.questions.count()
+        for answer in answers:
+            question_id = answer.get("question_id")
+            selected_option = answer.get("selected_option")
+            question = test.questions.filter(pk=question_id).first()
+            if question and question.correct_option == selected_option:
+                score += 1
+
+        return Response({
+            "test": TestSerializer(test).data,
+            "score": score,
+            "total": total,
+            "percentage": (score / total * 100) if total > 0 else 0
+        })
+
 # instead we create decks here
 class DisciplineDeckViewSet(mixins.ListModelMixin,
                             mixins.CreateModelMixin,
@@ -243,6 +335,9 @@ class DisciplineViewSet(viewsets.ModelViewSet):
     serializer_class = DisciplineSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = DisciplineFilter
+
     def perform_create(self, serializer):
             serializer.save(teacher=self.request.user)
 
@@ -250,3 +345,5 @@ class GroupViewSet(viewsets.ModelViewSet):
     queryset = Group.objects.all()
     serializer_class = GroupSerializer
     permission_classes = [permissions.IsAuthenticated]
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = GroupFilter

@@ -277,7 +277,7 @@ import {ref, onBeforeMount, onMounted, computed, watch} from 'vue'
     <div class="table-wrap">
       <table class="table">
         <thead><tr><th>Name</th><th>Teacher</th><th>Groups</th><th>Created</th><th class="table__actions"><span class="sr-only">Actions</span></th></tr>  <tr class="filter-row">
-            <td><div class="filter-fields"><input v-model="filters.name" class="field" type="search" placeholder="Contains…" aria-label="Filter discipline name"><input v-model="filters.description" class="field" type="search" placeholder="Contains…" aria-label="Filter discipline description"></div></td>
+            <td><div class="filter-fields"><input v-model="filters.name" class="field" type="search" placeholder="Name contains…" aria-label="Filter discipline name"><input v-model="filters.description" class="field" type="search" placeholder="Description contains…" aria-label="Filter discipline description"></div></td>
             <td><input v-model="filters.teacher" class="field" type="search" placeholder="Contains…" aria-label="Filter teacher name"></td>
             <td><select v-model="filters.group" class="field" aria-label="Filter group"><option value="">Any group</option><option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option></select></td>
             <td><div class="filter-fields"><input v-model="filters.createdFrom" class="field" type="date" placeholder="" aria-label="Created on or after"><input v-model="filters.createdTo" class="field" type="date" placeholder="" aria-label="Created on or before"></div></td>

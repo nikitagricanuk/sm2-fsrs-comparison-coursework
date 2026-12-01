@@ -283,7 +283,7 @@ onMounted(fetchOwners)
         <thead>
           <tr><th>Title</th><th>Discipline</th><th>Created</th><th class="table__actions"><span class="sr-only">Actions</span></th></tr>
           <tr class="filter-row">
-            <td><div class="filter-fields"><input v-model="filters.title" class="field" type="search" placeholder="Contains…" aria-label="Filter deck title"><input v-model="filters.description" class="field" type="search" placeholder="Contains…" aria-label="Filter deck description"></div></td>
+            <td><div class="filter-fields"><input v-model="filters.title" class="field" type="search" placeholder="Title contains…" aria-label="Filter deck title"><input v-model="filters.description" class="field" type="search" placeholder="Description contains…" aria-label="Filter deck description"></div></td>
             <td><select v-model="filters.discipline" class="field" aria-label="Filter discipline"><option value="">Any discipline</option><option v-for="d in disciplines" :key="d.id" :value="d.id">{{ d.name }}</option></select></td>
             <td><div class="filter-fields"><input v-model="filters.createdFrom" class="field" type="date" placeholder="" aria-label="Created on or after"><input v-model="filters.createdTo" class="field" type="date" placeholder="" aria-label="Created on or before"></div></td>
             <td></td>
