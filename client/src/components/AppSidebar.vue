@@ -10,6 +10,7 @@
     isTeacher,
     isSuperuser,
     userName,
+    avatar_url
   } = storeToRefs(profileStore)
 
   async function logout() {
@@ -56,7 +57,7 @@
       <button v-else class="btn" type="button" @click="logout">Sign out</button>
       <div class="user-chip">
         <div class="avatar">
-          <img v-if="currentAvatarUrl" :src="currentAvatarUrl" alt="Your avatar" class="avatar-image">
+          <img v-if="avatar_url" :src="avatar_url" alt="Your avatar" class="avatar-image">
           <span v-else>RL</span>
         </div>
         <div class="user-chip__text">

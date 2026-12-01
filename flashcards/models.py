@@ -3,7 +3,7 @@ import random
 from enum import Enum
 
 from django.contrib.auth.models import User
-from django.db import models
+from django.db import models, transaction
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.utils import timezone
@@ -19,7 +19,21 @@ class Profile(models.Model):
         student = 2
 
     user = models.OneToOneField(User, on_delete=models.CASCADE, null=True, blank=True)
+    current_avatar = models.ForeignKey(
+        "ProfileAvatar",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
     role = models.IntegerField(choices=Role, default=Role.undefined)
+
+    def set_avatar(self, image):
+        with transaction.atomic():
+            avatar = self.avatars.create(image=image)
+            self.current_avatar = avatar
+            self.save(update_fields=["current_avatar"])
+        return avatar
 
     class UseSRS(models.IntegerChoices):
         sm2 = 1
@@ -30,6 +44,15 @@ class Profile(models.Model):
     def __str__(self):
         return f'{self.user} ({self.get_role_display()})'
 
+
+class ProfileAvatar(models.Model):
+    profile = models.ForeignKey(
+        Profile,
+        on_delete=models.CASCADE,
+        related_name="avatars",
+    )
+    image = models.ImageField(upload_to="avatars/")
+    uploaded_at = models.DateTimeField(auto_now_add=True)
 
 @receiver(post_save, sender=User)
 def on_user_create(sender, instance, created, *args, **kwargs):

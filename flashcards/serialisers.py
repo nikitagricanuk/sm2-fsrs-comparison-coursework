@@ -40,7 +40,15 @@ class UserSerializer(serializers.ModelSerializer):
 class ProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = Profile
-        fields = ["id", "user", "role", "srs"]
+        fields = ["id", "user", "role", "srs", "profile_image", "avatar_url"]
+
+    avatar_url = serializers.SerializerMethodField()
+
+    def get_avatar_url(self, obj):
+        avatar = obj.current_avatar
+        return avatar.image.url if avatar else None
+
+    profile_image = serializers.ImageField(write_only=True, required=False)
 
 class ReviewSerializer(serializers.Serializer):
     rating = serializers.ChoiceField(choices=["again", "hard", "good", "easy"])

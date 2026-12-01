@@ -7,6 +7,20 @@ import {storeToRefs} from "pinia";
 const profileStore = useProfileStore()
 const { isTeacher, isSuperuser } = storeToRefs(profileStore)
 
+const profileImageRef = ref()
+
+async function onAvatarPicked() {
+  const formData = new FormData()
+
+  const file = profileImageRef.value?.files?.[0]
+  if (!file) return
+
+  formData.append('profile_image', file)
+
+  await axios.put('/api/profile/update-avatar/', formData)
+  await profileStore.fetchMe()
+}
+
 interface Stats {
   profiles: number | '—'
   teachers: number | '—'
@@ -31,6 +45,28 @@ interface Profile {
   role: number
   srs: number | null
   avatar_url?: string
+}
+
+interface Avatar {
+  id: number
+  src: string
+  uploaded_at: string
+  is_current: boolean
+}
+
+const avatarProfile = ref<Profile | null>(null)
+const avatars = ref<Avatar[]>([])
+const avatarStats = ref({
+  count: 0,
+  firstUploaded: '',
+  lastUploaded: '',
+})
+
+async function openMyAvatarHistory() {
+  const r = await axios.get('/api/profile/avatars/')
+  avatarProfile.value = r.data.profile
+  avatars.value = r.data.avatars
+  avatarStats.value = r.data.stats
 }
 
 const profiles = ref<Profile[]>([])
@@ -220,10 +256,13 @@ onMounted(fetchOwners)
           <tr v-for="p in profiles" :key="p.id">
             <td class="num">{{ p.id }}</td>
             <td>
+              <!-- Profile row avatar previews are temporarily disabled.
               <button class="thumb avatar-thumb" type="button" :aria-label="`Manage avatars for profile ${p.id}`" @click="openAvatarHistory(p)">
                 <img v-if="p.avatar_url" :src="p.avatar_url" alt="Profile avatar">
                 <span v-else aria-hidden="true">{{ p.user ?? p.id }}</span>
               </button>
+              -->
+              <span class="thumb avatar-thumb" aria-hidden="true">{{ p.user ?? p.id }}</span>
             </td>
             <td class="num">{{ p.user ?? '—' }}</td>
             <td>{{ p.role === 1 ? 'Teacher' : p.role === 2 ? 'Student' : 'Undefined' }}</td>
@@ -270,8 +309,10 @@ onMounted(fetchOwners)
       </button>
       <div v-else class="avatar avatar-current" aria-label="No avatar">{{ avatarProfile.user ?? avatarProfile.id }}</div>
       <div class="page-header__actions">
-        <label class="btn btn--primary">Upload new avatar<input class="sr-only" type="file" accept="image/*" @change="onAvatarPicked"></label>
+        <label class="btn btn--primary">Upload new avatar<input class="sr-only" ref="profileImageRef" type="file" name="profile_image" accept="image/*" @change="onAvatarPicked"></label>
+        <!--
         <label v-if="avatarProfile.avatar_url" class="btn">Replace current image<input class="sr-only" type="file" accept="image/*" @change="onAvatarReplaced"></label>
+        -->
       </div>
     </div>
     <div class="album-summary">
@@ -286,10 +327,12 @@ onMounted(fetchOwners)
           <img :src="photo.src" alt="Previous avatar" loading="lazy">
         </button>
         <figcaption class="hint">{{ new Date(photo.uploaded_at).toLocaleDateString() }}<span v-if="photo.is_current"> · Current</span></figcaption>
+        <!--
         <div class="avatar-history__actions">
           <button class="btn btn--sm" type="button" :disabled="photo.is_current" @click="onAvatarUse(photo)">Use avatar</button>
           <button class="btn btn--link" type="button" @click="onAvatarDelete(photo)">Delete</button>
         </div>
+        -->
       </figure>
       <p v-if="!avatars.length" class="muted">No avatar history yet.</p>
     </div>

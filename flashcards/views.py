@@ -1,9 +1,12 @@
-from django.db.models import Count, Avg, Min, Q
+import profile
+
+from django.db.models import Count, Avg, Min, Q, Max
 from django.db.models.functions import Length
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
 from fsrs import Scheduler as FSRSScheduler, Rating
+from rest_framework.exceptions import ValidationError
 from sm_2 import Scheduler as SM2Scheduler
 from rest_framework import viewsets, permissions, mixins
 from rest_framework.decorators import action
@@ -31,7 +34,7 @@ class IsSuperuser(permissions.BasePermission):
 class TeacherProfileViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Profile.objects.order_by("pk")
     serializer_class = ProfileSerializer
-    permission_classes = [permissions.IsAuthenticated, IsTeacher]
+    permission_classes = [permissions.IsAuthenticated, IsTeacher | IsSuperuser]
 
 class ProfileViewSet(viewsets.GenericViewSet):
     queryset = User.objects.all()
@@ -42,6 +45,8 @@ class ProfileViewSet(viewsets.GenericViewSet):
             "is_authenticated": request.user.is_authenticated,
         }
         if request.user.is_authenticated:
+            avatar = request.user.profile.current_avatar
+            data["avatar_url"] = avatar.image.url if avatar else None
             data.update({
                 "username": request.user.username,
                 "id": request.user.id,
@@ -64,6 +69,46 @@ class ProfileViewSet(viewsets.GenericViewSet):
     def logout(self, request, *args, **kwargs):
         django_logout(request)
         return Response({})
+
+    @action(
+        detail=False,
+        methods=["put"],
+        url_path="update-avatar",
+        permission_classes=[permissions.IsAuthenticated],
+    )
+    def update_avatar(self, request):
+        serializer = ProfileSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+
+        image = serializer.validated_data.get("profile_image")
+        if image is None:
+            raise ValidationError({"profile_image": "Choose an image to upload."})
+
+        avatar = request.user.profile.set_avatar(image)
+        return Response({"avatar_url": avatar.image.url})
+
+    @action(detail=False, methods=["get"], url_path="avatars", permission_classes=[permissions.IsAuthenticated])
+    def avatars(self, request):
+        photos = request.user.profile.avatars.order_by("-uploaded_at", "-pk")
+
+        return Response({
+            "profile": ProfileSerializer(request.user.profile).data,
+            "avatars": [
+                {
+                    "id": photo.pk,
+                    "src": photo.image.url,
+                    "uploaded_at": photo.uploaded_at,
+                    "is_current": photo.pk == request.user.profile.current_avatar_id,
+                }
+                for photo in photos
+            ],
+            "stats": photos.aggregate(
+                count=Count("pk"),
+                firstUploaded=Min("uploaded_at"),
+                lastUploaded=Max("uploaded_at"),
+            ),
+        })
+
 
 RATING_MAP = {
         "again": Rating.Again,
@@ -130,7 +175,7 @@ class ReviewViewSet(viewsets.GenericViewSet):
 
 class ReviewLogViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = ReviewLogSerializer
-    permission_classes = [permissions.IsAuthenticated, IsTeacher]
+    permission_classes = [permissions.IsAuthenticated, IsTeacher | IsSuperuser]
     queryset = ReviewLog.objects.order_by("-reviewed_at", "-pk")
 
 # no create here, delegated to disciplines
@@ -146,7 +191,7 @@ class DeckViewSet(mixins.ListModelMixin,
     filter_backends = [DjangoFilterBackend]
     filterset_class = DeckFilter
 
-    @action(detail=True, methods=["get"], url_path="stats", permission_classes=[permissions.IsAuthenticated, IsTeacher])
+    @action(detail=True, methods=["get"], url_path="stats", permission_classes=[permissions.IsAuthenticated, IsTeacher | IsSuperuser])
     def deck_stats(self, request, pk=None):
         deck = self.get_object()
 
@@ -160,7 +205,7 @@ class DeckViewSet(mixins.ListModelMixin,
         )
         return Response(review_stats)
 
-    @action(detail=False, methods=["get"], url_path="by-discipline", permission_classes=[permissions.IsAuthenticated])
+    @action(detail=False, methods=["get"], url_path="by-discipline", permission_classes=[permissions.IsAuthenticated, IsTeacher | IsSuperuser])
     def by_discipline(self, request):
         decks = self.filter_queryset(self.get_queryset())
         rows = (
