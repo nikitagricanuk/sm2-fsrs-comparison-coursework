@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, onBeforeMount } from 'vue'
+import { ref } from 'vue'
 import axios from 'axios'
 import Cookies from 'js-cookie'
 
@@ -29,10 +29,6 @@ const useProfileStore = defineStore('profileStore', () => {
         await axios.post('/api/profile/logout/')
         await fetchMe()
     }
-
-    onBeforeMount(() => {
-        fetchMe()
-    })
 
     return {
         isAuthenticated,

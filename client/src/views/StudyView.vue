@@ -104,12 +104,12 @@ onBeforeMount(() => {
 <template>
   <div class="study">
     <header class="study__bar">
-      <RouterLink to="/" class="btn">
+      <RouterLink to="/decks" class="btn">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
              aria-hidden="true">
           <path d="M10 3L5 8l5 5"/>
         </svg>
-        Back to dashboard
+        Back to decks
       </RouterLink>
       <div class="study__deck">
         <span style="font-size: 16px; font-weight: 600">{{ deck?.title ?? 'Study' }}</span>

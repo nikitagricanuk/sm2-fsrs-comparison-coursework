@@ -1,6 +1,7 @@
+from django.db import transaction
 from rest_framework import serializers
 
-from flashcards.models import Deck, Group, Discipline, Flashcard, Profile, ReviewLog, Test
+from flashcards.models import Answer, Deck, Group, Discipline, Flashcard, Profile, Question, ReviewLog, Test
 
 
 class DeckSerializer(serializers.ModelSerializer):
@@ -64,3 +65,54 @@ class TestSerializer(serializers.ModelSerializer):
         model = Test
         fields = ["id", "name", "description", "discipline", "created_at"]
         read_only_fields = ["discipline", "created_at"]
+
+class TestQuestionSerializer(serializers.ModelSerializer):
+    question_text = serializers.CharField(source="text")
+    options = serializers.ListField(child=serializers.DictField(), allow_empty=False)
+    class Meta:
+        model = Question
+        fields = ["id", "test", "question_text", "options"]
+        read_only_fields = ["test"]
+
+    def to_representation(self, question):
+        return {
+            "id": question.pk,
+            "test": question.test_id,
+            "question_text": question.text,
+            "options": [
+                {"id": answer.pk, "label": answer.text, "is_correct": answer.is_correct}
+                for answer in question.answers.all()
+            ],
+        }
+
+    @transaction.atomic
+    def create(self, validated_data):
+        options = validated_data.pop("options")
+        question = super().create(validated_data)
+        self.save_options(question, options)
+        return question
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        options = validated_data.pop("options", None)
+        question = super().update(instance, validated_data)
+        if options is not None:
+            self.save_options(question, options)
+        return question
+
+    def save_options(self, question, options):
+        answers = question.answers
+        kept_ids = []
+
+        for option in options:
+            fields = {"text": option["label"], "is_correct": option["is_correct"]}
+            option_id = option.get("id")
+
+            if option_id is None:
+                option_id = answers.create(**fields).pk
+            else:
+                answers.filter(pk=option_id).exclude(**fields).update(**fields)
+
+            kept_ids.append(option_id)
+
+        answers.exclude(pk__in=kept_ids).delete() # delete any answers that were not included in the new options list, aka leftover answers

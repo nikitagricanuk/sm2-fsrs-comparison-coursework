@@ -1,7 +1,6 @@
 <script setup lang="ts">
 // Original markup and script: git commit 8799320, same file path.
 // Expects in scope (implemented below): username, password: string; onLoginClick(): Promise<void>.
-// Matches the example: submit credentials through profileStore; no redirect or error/loading UI.
 
 import useProfileStore from '@/stores/profileStore'
 import { ref } from 'vue'
@@ -16,7 +15,7 @@ const password = ref('')
 
 async function onLoginClick() {
   await profileStore.login(username.value, password.value)
-  router.push('/decks')
+  await router.push({ name: 'start' })
 }
 </script>
 
@@ -67,7 +66,6 @@ async function onLoginClick() {
         <button class="btn btn--primary btn--lg btn--block" type="submit">
           Sign in
         </button>
-        <RouterLink to="/" class="btn btn--link">Open dashboard</RouterLink>
       </form>
     </section>
   </div>

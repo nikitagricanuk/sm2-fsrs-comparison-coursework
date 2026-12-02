@@ -35,6 +35,8 @@ router.register(r"flashcards", ReviewViewSet, basename="flashcards")
 decks_router = nrt.NestedSimpleRouter(router, r"disciplines", lookup="discipline")
 decks_router.register(r"decks", DisciplineDeckViewSet, basename="discipline-decks")
 decks_router.register(r"tests", views.TestViewSet, basename="discipline-tests")
+questions_router = nrt.NestedSimpleRouter(decks_router, r"tests", lookup="test")
+questions_router.register(r"questions", views.TestQuestionViewSet, basename="test-questions")
 flashcards_router = nrt.NestedSimpleRouter(router, r"decks", lookup="deck")
 flashcards_router.register(r"flashcards", FlashcardViewSet, basename="flashcards")
 router.register(r"groups", GroupViewSet)
@@ -45,6 +47,7 @@ router.register(r"review-logs", views.ReviewLogViewSet, basename="review-logs")
 urlpatterns = [
                   path("api/", include(router.urls)),
                   path("api/", include(decks_router.urls)),
+                  path("api/", include(questions_router.urls)),
                   path("api/", include(flashcards_router.urls)),
                   path('admin/', admin.site.urls),
                   path("schema/", SpectacularAPIView.as_view(), name="schema"),

@@ -38,7 +38,6 @@
       </div>
     </div>
     <nav v-if="isTeacher || isSuperuser" class="nav" aria-label="Teacher navigation">
-      <RouterLink to="/" exact-active-class="router-link-active">Home</RouterLink>
       <span class="nav__section">BROWSE</span>
       <RouterLink to="/disciplines">Disciplines</RouterLink>
       <RouterLink to="/groups">Student groups</RouterLink>
@@ -48,7 +47,7 @@
       <RouterLink to="/reviews">Review logs</RouterLink>
     </nav>
     <nav v-else-if="isAuthenticated" class="nav" aria-label="Student navigation">
-      <RouterLink to="/" exact-active-class="router-link-active">My decks</RouterLink>
+      <RouterLink to="/decks">My decks</RouterLink>
       <RouterLink to="/study">Study session</RouterLink>
       <RouterLink to="/tests">Tests</RouterLink>
       <RouterLink to="/profiles">My avatar</RouterLink>

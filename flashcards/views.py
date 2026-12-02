@@ -1,7 +1,7 @@
 import profile
 
 from django.db import transaction
-from django.db.models import Count, Avg, F, Min, Q, Max
+from django.db.models import Count, Avg, F, Min, Q, Max, Prefetch
 from django.db.models.functions import Length
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
@@ -17,7 +17,7 @@ from flashcards.filters import DeckFilter, FlashcardFilter, DisciplineFilter, Gr
     ReviewLogFilter, TestFilter
 from flashcards.models import Answer, Deck, Flashcard, Discipline, Group, Profile, ReviewLog, Test, Question
 from flashcards.serialisers import DeckSerializer, FlashcardSerializer, DisciplineSerializer, ReviewSerializer, \
-    GroupSerializer, ProfileSerializer, ReviewLogSerializer, TestSerializer
+    GroupSerializer, ProfileSerializer, ReviewLogSerializer, TestSerializer, TestQuestionSerializer
 
 from django.contrib.auth import authenticate
 from django.contrib.auth import login as django_login
@@ -276,40 +276,6 @@ class TestViewSet(viewsets.ModelViewSet):
         discipline = get_object_or_404(Discipline, pk=self.kwargs["discipline_pk"])
         serializer.save(discipline=discipline)
 
-    @action(detail=True, methods=["post"], url_path="add-question", permission_classes=[permissions.IsAuthenticated, IsTeacher | IsSuperuser])
-    def add_question(self, request, discipline_pk=None, pk=None):
-        test = get_object_or_404(Test, pk=pk, discipline_id=discipline_pk)
-        question_text = request.data.get("question_text")
-        options = request.data.get("options", [])
-        if not question_text or not options:
-            raise ValidationError({"detail": "Question text and options are required."})
-        question = test.questions.create(text=question_text)
-        for option in options:
-            question.answers.create(text=option.get("label"), is_correct=option.get("is_correct", False))
-        return Response({"question_id": question.pk}, status=201)
-
-    @action(detail=True, methods=["patch"], url_path="update-question", permission_classes=[permissions.IsAuthenticated, IsTeacher | IsSuperuser])
-    def update_question(self, request, discipline_pk=None, pk=None):
-        test = get_object_or_404(Test, pk=pk, discipline_id=discipline_pk)
-        question = get_object_or_404(Question, pk=request.data.get("question_id"), test=test)
-        question_text = request.data.get("question_text")
-        options = request.data.get("options", [])
-        if not question_text or not options:
-            raise ValidationError({"detail": "Question text and options are required."})
-        question.text = question_text
-        question.save()
-        question.answers.all().delete()
-        for option in options:
-            question.answers.create(text=option.get("label"), is_correct=option.get("is_correct", False))
-        return Response({"question_id": question.pk}, status=200)
-
-    @action(detail=True, methods=["delete"], url_path="delete-question", permission_classes=[permissions.IsAuthenticated, IsTeacher | IsSuperuser])
-    def delete_question(self, request, discipline_pk=None, pk=None):
-        test = get_object_or_404(Test, pk=pk, discipline_id=discipline_pk)
-        question = get_object_or_404(Question, pk=request.data.get("question_id"), test=test)
-        question.delete()
-        return Response(status=204)
-
     @action(detail=True, methods=["get"], url_path="get-questions", permission_classes=[permissions.IsAuthenticated])
     def get_questions(self, request, discipline_pk=None, pk=None):
         test = get_object_or_404(Test, pk=pk, discipline_id=discipline_pk)
@@ -376,6 +342,31 @@ class TestViewSet(viewsets.ModelViewSet):
                 for attempt in attempts
             ],
         })
+
+class TestQuestionViewSet(viewsets.ModelViewSet):
+    serializer_class = TestQuestionSerializer
+    permission_classes = [permissions.IsAuthenticated, IsTeacher | IsSuperuser]
+    pagination_class = None
+
+    def get_test(self):
+        test = get_object_or_404(
+            Test.objects.select_related("discipline"),
+            pk=self.kwargs["test_pk"], discipline_id=self.kwargs["discipline_pk"],
+        )
+        user = self.request.user
+        if not user.is_superuser and test.discipline.teacher_id != user.pk:
+            raise PermissionDenied()
+        return test
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Question.objects.none()
+        return self.get_test().questions.order_by("pk").prefetch_related(
+            Prefetch("answers", queryset=Answer.objects.order_by("pk"))
+        )
+
+    def perform_create(self, serializer):
+        serializer.save(test=self.get_test())
 
 # instead we create decks here
 class DisciplineDeckViewSet(mixins.ListModelMixin,

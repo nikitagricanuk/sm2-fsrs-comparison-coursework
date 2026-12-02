@@ -7,11 +7,12 @@ import {storeToRefs} from "pinia";
 
 const profileStore = useProfileStore()
 
-const { isTeacher, isSuperuser } = storeToRefs(profileStore)
+const { isTeacher, isSuperuser, userName } = storeToRefs(profileStore)
 
 interface Discipline {
   id: number
   name: string
+  teacher_name: string
 }
 
 interface Test {
@@ -123,7 +124,7 @@ onBeforeMount(fetchDisciplines)
   <header class="page-header">
     <div class="page-header__titles">
       <span v-if="isTeacher || isSuperuser" class="crumbs">Manage / Tests</span>
-      <span v-else class="crumbs"><RouterLink to="/">Home</RouterLink></span>
+      <span v-else-if="profileStore.isAuthenticated" class="crumbs"><RouterLink to="/decks">My decks</RouterLink></span>
       <h1 class="page-title">Tests</h1>
       <p v-if="!isTeacher && !isSuperuser" class="section-sub">Study your flashcards, then take a test when you feel ready.</p>
     </div>
@@ -178,6 +179,7 @@ onBeforeMount(fetchDisciplines)
               <td>{{ disciplines.find(item => item.id === test.discipline)?.name ?? `Discipline #${test.discipline}` }}</td>
               <td class="num muted">{{ new Date(test.created_at).toLocaleDateString() }}</td>
               <td class="table__actions">
+                <RouterLink v-if="isSuperuser || disciplines.find(item => item.id === test.discipline)?.teacher_name === userName" :to="`/disciplines/${test.discipline}/tests/${test.id}/questions`" :aria-label="`Manage questions for ${test.name}`" class="btn btn--sm">Manage questions</RouterLink>
                 <RouterLink :to="`/disciplines/${test.discipline}/tests/${test.id}/performance`" :aria-label="`View performance for ${test.name}`" class="btn btn--sm">View performance</RouterLink>
                 <button class="icon-btn" type="button" :aria-label="`Edit test ${test.id}`" @click="onTestEditClick(test)">
                   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z" /></svg>
