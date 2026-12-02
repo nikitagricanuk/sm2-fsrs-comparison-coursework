@@ -28,6 +28,8 @@ class Profile(models.Model):
     )
     role = models.IntegerField(choices=Role, default=Role.undefined)
 
+    totp_key = models.TextField(null=True, blank=True, editable=False)
+
     def set_avatar(self, image):
         with transaction.atomic():
             avatar = self.avatars.create(image=image)

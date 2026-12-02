@@ -1,5 +1,7 @@
 import profile
+from datetime import time, datetime
 
+import pyotp
 from django.db import transaction
 from django.db.models import Count, Avg, F, Min, Q, Max, Prefetch
 from django.db.models.functions import Length
@@ -9,14 +11,16 @@ from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
 from fsrs import Scheduler as FSRSScheduler, Rating
 from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.permissions import IsAuthenticated
 from sm_2 import Scheduler as SM2Scheduler
-from rest_framework import viewsets, permissions, mixins
+from rest_framework import viewsets, permissions, mixins, serializers, request
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from flashcards.filters import DeckFilter, FlashcardFilter, DisciplineFilter, GroupFilter, ProfileFilter, \
     ReviewLogFilter, TestFilter
 from flashcards.models import Answer, Deck, Flashcard, Discipline, Group, Profile, ReviewLog, Test, Question
+from flashcards.permissions import TOTP_TIMEOUT_KEY, TOTP_WINDOW_SECONDS, TotpRequired
 from flashcards.serialisers import DeckSerializer, FlashcardSerializer, DisciplineSerializer, ReviewSerializer, \
     GroupSerializer, ProfileSerializer, ReviewLogSerializer, TestSerializer, TestQuestionSerializer
 
@@ -37,9 +41,15 @@ class IsSuperuser(permissions.BasePermission):
 class TeacherProfileViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Profile.objects.order_by("pk")
     serializer_class = ProfileSerializer
-    permission_classes = [permissions.IsAuthenticated, IsTeacher | IsSuperuser]
+    permission_classes = [permissions.IsAuthenticated, IsTeacher | IsSuperuser, TotpRequired]
     filter_backends = [DjangoFilterBackend]
     filterset_class = ProfileFilter
+
+    def get_permissions(self):
+        if self.action in ("list", "retrieve", "stats", "export"):
+            return [IsAuthenticated()]
+
+        return super().get_permissions()
 
     @action(detail=True, methods=["get"], url_path="avatars")
     def avatars(self, request, pk=None):
@@ -147,6 +157,36 @@ class ProfileViewSet(viewsets.GenericViewSet):
     def avatars(self, request):
         return avatar_history_response(request.user.profile, request.user)
 
+    @action(detail=False, url_path="refresh-totp", methods=['POST'])
+    def refresh_totp(self, request, *args, **kwargs):
+        random_str = pyotp.random_base32()
+        self.request.user.profile.totp_key = random_str
+        self.request.user.profile.save()
+
+        k = pyotp.totp.TOTP(self.request.user.profile.totp_key)
+
+        url = k.provisioning_uri(name=self.request.user.username, issuer_name="Система отмечания")
+        return Response({
+            "url": url
+        })
+
+    @action(detail=False, url_path="validate-totp", methods=["POST"])
+    def validate_totp(self, request, *args, **kwargs):
+        class InnerSerializer(serializers.Serializer):
+            key = serializers.CharField()
+
+        serializer = InnerSerializer(data=self.request.data)
+        serializer.is_valid()
+
+        k = pyotp.totp.TOTP(self.request.user.profile.totp_key)
+
+        if k.verify(serializer.validated_data['key']):
+            request.session["totp_activated"] = True
+            request.session['totp_timeout'] = datetime.now() + datetime.timedelta(seconds=30)
+            return Response({'status': 'ok'})
+
+        request.session["totp_activated"] = False
+        return Response({'status': 'resticted'})
 
 RATING_MAP = {
         "again": Rating.Again,
@@ -161,9 +201,15 @@ SM2_QUALITY = {Rating.Again: 1, Rating.Hard: 3, Rating.Good: 4, Rating.Easy: 5}
 # CRUD on cards
 class FlashcardViewSet(viewsets.ModelViewSet):
     serializer_class = FlashcardSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, TotpRequired]
     filter_backends = [DjangoFilterBackend]
     filterset_class = FlashcardFilter
+
+    def get_permissions(self):
+        if self.action in ("list", "retrieve", "stats", "export"):
+            return [IsAuthenticated()]
+
+        return super().get_permissions()
 
     def get_queryset(self):
         deck = get_object_or_404(Deck, pk=self.kwargs["deck_pk"])

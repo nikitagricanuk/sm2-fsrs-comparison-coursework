@@ -100,12 +100,9 @@ async function onRemoveClick(row: Question) {
 }
 
 onBeforeMount(async () => {
-  await profileStore.fetchMe()
-  if (isTeacher.value || isSuperuser.value) {
-    await fetchQuestions()
-    const r = await axios.get(`/api/disciplines/${disciplineId.value}/tests/${testId.value}/`)
-    test.value = r.data
-  }
+  await fetchQuestions()
+  const r = await axios.get(`/api/disciplines/${disciplineId.value}/tests/${testId.value}/`)
+  test.value = r.data
 })
 </script>
 

@@ -533,6 +533,20 @@ files = [
 windows-terminal = ["colorama (>=0.4.6)"]
 
 [[package]]
+name = "pyotp"
+version = "2.12.2"
+description = "Python One Time Password Library"
+optional = false
+python-versions = ">=3.10"
+files = [
+    {file = "pyotp-2.12.2-py3-none-any.whl", hash = "sha256:1ab818c7b7c2d736af87e617fde7b83851b8e895d242c869db80ee96e98d5b81"},
+    {file = "pyotp-2.12.2.tar.gz", hash = "sha256:6d581512da252dfda3e9099b8d870469f181e736c2f6320d5253eb00d334dc09"},
+]
+
+[package.extras]
+test = ["coverage", "mypy", "ruff", "wheel"]
+
+[[package]]
 name = "pytest"
 version = "9.1.1"
 description = "pytest: simple powerful testing with Python"
@@ -880,4 +894,4 @@ brotli = ["brotli"]
 [metadata]
 lock-version = "2.0"
 python-versions = "^3.14"
-content-hash = "a2b9f636bfe8ea26daec31d57b6a9a26d07d1becd129bf8d78225cd352c46667"
+content-hash = "84a9120ae7b3931a6d532787ab64cc65c60a1259684349304ea5738a35878cc0"
