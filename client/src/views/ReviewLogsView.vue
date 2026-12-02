@@ -7,14 +7,6 @@ import {storeToRefs} from "pinia";
 const profileStore = useProfileStore()
 const { isSuperuser } = storeToRefs(profileStore)
 
-interface Stats {
-  reviews: number | '—'
-  today: number | '—'
-  passRate: string | number
-  sm2Share: string | number
-  fsrsShare: string | number
-}
-
 interface Filters {
   owner: number | ''
   id: number | ''
@@ -45,14 +37,6 @@ const error = ref<string | null>(null)
 const total = ref(0)
 const page = ref(1)
 const pageSize = 10
-
-const stats = ref<Stats>({
-  reviews: '—',
-  today: '—',
-  passRate: '—',
-  sm2Share: '—',
-  fsrsShare: '—',
-})
 
 const filters = ref<Filters>({
   owner: '',
@@ -140,7 +124,6 @@ onMounted(fetchOwners)
 
 <template>
   <!-- UI contract for tasks 5, 7, 8 (script blocks deliberately unchanged):
-    stats: { reviews, today, passRate, sm2Share, fsrsShare } from backend aggregate actions, across all matching rows before pagination.
     filters: { owner, id, card, user, algorithm, rating, from, to, logData }; empty string means no filter.
     isSuperuser: boolean; owners: { id, username }[] for the owner selector.
     applyFilters(), clearFilters(): update API query params and reset to page 1 using the existing Axios/watch pattern.
@@ -153,35 +136,6 @@ onMounted(fetchOwners)
       <h1 class="page-title">Review logs</h1>
     </div>
   </header>
-
-  <section class="stats-grid" aria-label="Statistics">
-    <div class="stat">
-      <span class="stat__label">Reviews</span>
-      <span class="stat__value">{{ stats.reviews }}</span>
-      <span class="stat__sub">COUNT(reviewlog)</span>
-    </div>
-    <div class="stat">
-      <span class="stat__label">Today</span>
-      <span class="stat__value">{{ stats.today }}</span>
-      <span class="stat__sub">reviews since midnight</span>
-    </div>
-    <div class="stat">
-      <span class="stat__label">Pass rate</span>
-      <span class="stat__value">{{ stats.passRate }}</span>
-      <span class="stat__sub">Hard + Good + Easy</span>
-    </div>
-    <div class="stat">
-      <span class="stat__label">SM-2 share</span>
-      <span class="stat__value">{{ stats.sm2Share }}</span>
-      <span class="stat__sub">percentage of reviews</span>
-    </div>
-    <div class="stat">
-      <span class="stat__label">FSRS share</span>
-      <span class="stat__value">{{ stats.fsrsShare }}</span>
-      <span class="stat__sub">percentage of reviews</span>
-    </div>
-  </section>
-
 
   <div v-if="error" class="alert alert--error" role="alert">{{ error }}</div>
   <section class="card card--flush" :aria-busy="loading">

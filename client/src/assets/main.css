@@ -228,11 +228,9 @@ textarea.input { height: auto; min-height: 76px; padding: 8px 10px; resize: vert
 .stat__value { font-family: var(--mono); font-size: 26px; font-weight: 500; }
 .stat__sub { font-size: 12px; color: var(--muted); }
 
-.bar-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
-.bar-row__name { width: 72px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bar-row__track { flex: 1; height: 6px; background: var(--line-soft); border-radius: 3px; }
-.bar-row__fill { height: 6px; background: var(--ink); border-radius: 3px; }
-.bar-row__n { width: 36px; text-align: right; font-family: var(--mono); }
+.bar-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+.bar-row__name { color: var(--ink-2); min-width: 0; overflow-wrap: anywhere; }
+.bar-row__n { font-family: var(--mono); }
 
 .two-col {
   display: grid;

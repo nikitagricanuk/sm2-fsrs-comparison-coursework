@@ -35,6 +35,10 @@ router.beforeEach(async (to) => {
   const profile = useProfileStore()
   initialProfile ??= profile.fetchMe().catch(() => {})
 
+  if (to.name === 'decks' || to.name === 'deck') {
+    await initialProfile
+  }
+
   if (to.name === 'start') {
     await initialProfile
     if (!profile.isAuthenticated) return { name: 'login' }

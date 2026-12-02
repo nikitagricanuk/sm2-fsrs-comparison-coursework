@@ -9,14 +9,7 @@ import {storeToRefs} from "pinia";
 
 const profileStore = useProfileStore()
 const { isTeacher, isSuperuser } = storeToRefs(profileStore)
-
-interface Stats {
-  decks: number | '—'
-  cards: number | '—'
-  avgCards: number | '—'
-  reviews7d: number | '—'
-  reviews7dDelta: string | number
-}
+const canViewStats = computed(() => isTeacher.value || isSuperuser.value)
 
 interface Filters {
   owner: number | ''
@@ -54,14 +47,6 @@ const decks = ref<Deck[]>([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = 10
-
-const stats = ref<Stats>({
-  decks: '—',
-  cards: '—',
-  avgCards: '—',
-  reviews7d: '—',
-  reviews7dDelta: '—',
-})
 
 const filters = ref<Filters>({
   owner: '',
@@ -135,6 +120,7 @@ async function onDeckAdd(): Promise<void> {
   })
   deckToAdd.value = { title: '', description: '', discipline: '' }
   await fetchDecks()
+  await fetchDisciplineCounts()
 }
 
 function onDeckEditClick(row: Deck): void {
@@ -165,6 +151,7 @@ async function onRemoveClick(row: Deck): Promise<void> {
   } else {
     await fetchDecks()
   }
+  await fetchDisciplineCounts()
 }
 
 onBeforeMount(() => {
@@ -173,12 +160,12 @@ onBeforeMount(() => {
   fetchDisciplineCounts()
 })
 
-const disciplineCounts = ref<{ id: number; name: string; n: number; pct: string }[]>([])
+const disciplineCounts = ref<{ id: number; name: string; n: number }[]>([])
 async function fetchDisciplineCounts() {
+  if (!canViewStats.value) return
+
   const r = await axios.get('/api/decks/by-discipline/')
-  disciplineCounts.value = r.data.map((item: { id: number; name: string; n: number }) => ({
-    ...item
-  }))
+  disciplineCounts.value = r.data
 }
 
 const owners = ref<{ id: number; username: string }[]>([])
@@ -195,14 +182,12 @@ onMounted(fetchOwners)
 
 <template>
   <!-- UI contract for tasks 5, 7, 8 (script blocks deliberately unchanged):
-    stats: { decks, cards, avgCards, reviews7d } from backend aggregate actions, across all matching rows before pagination.
     filters: { owner, title, description, discipline, createdFrom, createdTo }; empty string means no filter.
     isTeacher, isSuperuser: boolean; owners: { id, username }[] for the owner selector.
     applyFilters(), clearFilters(): update API query params and reset to page 1 using the existing Axios/watch pattern.
     Backend: enforce creator ownership, permit superuser cross-user access, and apply filters before pagination/aggregation.
     Dates/ranges and JSON/image-presence filters require backend support. Do not filter only the current page.
   -->
-  <!-- byDiscipline: { id, name, n, pct }[]; fetch counts grouped by discipline from the backend. -->
   <header class="page-header">
     <div class="page-header__titles">
       <span class="crumbs">Manage / Decks</span>
@@ -210,32 +195,11 @@ onMounted(fetchOwners)
     </div>
   </header>
 
-  <section class="stats-grid" aria-label="Statistics">
-    <div class="stat">
-      <span class="stat__label">Decks</span>
-      <span class="stat__value">{{ stats.decks }}</span>
-      <span class="stat__sub">COUNT(deck)</span>
-    </div>
-    <div class="stat">
-      <span class="stat__label">Flashcards</span>
-      <span class="stat__value">{{ stats.cards }}</span>
-      <span class="stat__sub">across all decks</span>
-    </div>
-    <div class="stat">
-      <span class="stat__label">Avg cards / deck</span>
-      <span class="stat__value">{{ stats.avgCards }}</span>
-      <span class="stat__sub">AVG(cards)</span>
-    </div>
-    <div class="stat">
-      <span class="stat__label">Reviews, 7 days</span>
-      <span class="stat__value">{{ stats.reviews7d }}</span>
-      <span class="stat__sub">{{ stats.reviews7dDelta }} vs prev. week</span>
-    </div>
+  <section v-if="canViewStats && disciplineCounts.length" class="stats-grid" aria-label="Statistics">
     <div class="stat">
       <span class="stat__label">Decks by discipline</span>
       <div v-for="d in disciplineCounts" :key="d.id" class="bar-row">
         <span class="bar-row__name">{{ d.name }}</span>
-        <div class="bar-row__track"><div class="bar-row__fill" :style="{ width: d.pct }" /></div>
         <span class="bar-row__n">{{ d.n }}</span>
       </div>
     </div>

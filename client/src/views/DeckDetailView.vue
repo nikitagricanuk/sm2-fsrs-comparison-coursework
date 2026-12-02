@@ -10,6 +10,7 @@ import {storeToRefs} from "pinia";
 
 const profileStore = useProfileStore()
 const { isTeacher, isSuperuser } = storeToRefs(profileStore)
+const canViewStats = computed(() => isTeacher.value || isSuperuser.value)
 
 const route = useRoute()
 const deckId = computed(() => Number(route.params.id))
@@ -41,10 +42,9 @@ interface FlashcardInput {
 }
 
 interface Stats {
-  flashcards: number
-  student_reviews: number
-  students_reviewed: number
-  cards_reviewed_by_students: number
+  reviews: number
+  students: number
+  reviewedCards: number
 }
 
 interface Filters {
@@ -109,6 +109,8 @@ async function fetchDeck() {
 }
 
 async function fetchStats() {
+  if (!canViewStats.value) return
+
   const r = await axios.get(`/api/decks/${deckId.value}/stats/`)
   stats.value = r.data
 }
@@ -193,6 +195,7 @@ async function onRemoveClick(row: Flashcard): Promise<void> {
   } else {
     await fetchCards()
   }
+  await fetchStats()
 }
 
 onBeforeMount(() => {
@@ -211,22 +214,18 @@ onBeforeMount(() => {
     </div>
   </header>
 
-  <section class="stats-grid" aria-label="Statistics">
-    <div class="stat">
-      <span class="stat__label">Flashcards</span>
-      <span class="stat__value">{{ stats?.flashcards ?? '—' }}</span>
-    </div>
+  <section v-if="canViewStats && stats" class="stats-grid" aria-label="Statistics">
     <div class="stat">
       <span class="stat__label">Student reviews</span>
-      <span class="stat__value">{{ stats?.student_reviews ?? '—' }}</span>
+      <span class="stat__value">{{ stats.reviews }}</span>
     </div>
     <div class="stat">
       <span class="stat__label">Students who reviewed</span>
-      <span class="stat__value">{{ stats?.students_reviewed ?? '—' }}</span>
+      <span class="stat__value">{{ stats.students }}</span>
     </div>
     <div class="stat">
       <span class="stat__label">Cards reviewed by students</span>
-      <span class="stat__value">{{ stats?.cards_reviewed_by_students ?? '—' }}</span>
+      <span class="stat__value">{{ stats.reviewedCards }}</span>
     </div>
   </section>
 

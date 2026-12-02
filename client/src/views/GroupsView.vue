@@ -22,13 +22,6 @@ import {computed, onBeforeMount, ref, watch} from "vue";
   const profileStore = useProfileStore()
   const { isTeacher, isSuperuser } = storeToRefs(profileStore)
 
-  interface Stats {
-    groups: number | '—'
-    minYear: number | '—'
-    maxYear: number | '—'
-    avgYear: number | '—'
-  }
-
   interface Filters {
     name: string
     year: number | ''
@@ -59,13 +52,6 @@ import {computed, onBeforeMount, ref, watch} from "vue";
   const total = ref(0)
   const page = ref(1)
   const pageSize = 10
-
-  const stats = ref<Stats>({
-    groups: '—',
-    minYear: '—',
-    maxYear: '—',
-    avgYear: '—',
-  })
 
   const filters = ref<Filters>({
     name: '',
@@ -164,7 +150,6 @@ import {computed, onBeforeMount, ref, watch} from "vue";
 
 <template>
   <!-- UI contract for tasks 5, 7, 8 (script blocks deliberately unchanged):
-    stats: { groups, minYear, maxYear, avgYear } from backend aggregate actions, across all matching rows before pagination.
     filters: { name, year, createdFrom, createdTo }; empty string means no filter.
     isTeacher, isSuperuser: boolean.
     applyFilters(), clearFilters(): update API query params and reset to page 1 using the existing Axios/watch pattern.
@@ -177,30 +162,6 @@ import {computed, onBeforeMount, ref, watch} from "vue";
       <h1 class="page-title">Student groups</h1>
     </div>
   </header>
-
-  <section class="stats-grid" aria-label="Statistics">
-    <div class="stat">
-      <span class="stat__label">Groups</span>
-      <span class="stat__value">{{ stats.groups }}</span>
-      <span class="stat__sub">COUNT(group)</span>
-    </div>
-    <div class="stat">
-      <span class="stat__label">Earliest year</span>
-      <span class="stat__value">{{ stats.minYear }}</span>
-      <span class="stat__sub">MIN(year)</span>
-    </div>
-    <div class="stat">
-      <span class="stat__label">Latest year</span>
-      <span class="stat__value">{{ stats.maxYear }}</span>
-      <span class="stat__sub">MAX(year)</span>
-    </div>
-    <div class="stat">
-      <span class="stat__label">Average year</span>
-      <span class="stat__value">{{ stats.avgYear }}</span>
-      <span class="stat__sub">AVG(year)</span>
-    </div>
-  </section>
-
 
   <section v-if="isTeacher || isSuperuser" class="card">
     <h2 class="section-title">New group</h2>

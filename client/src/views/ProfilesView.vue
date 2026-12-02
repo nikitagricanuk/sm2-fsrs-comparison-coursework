@@ -7,15 +7,6 @@ import {storeToRefs} from "pinia";
 const profileStore = useProfileStore()
 const { isSuperuser } = storeToRefs(profileStore)
 
-interface Stats {
-  profiles: number | '—'
-  teachers: number | '—'
-  students: number | '—'
-  sm2: number | '—'
-  fsrs: number | '—'
-  avatars: number | '—'
-}
-
 interface Filters {
   owner: number | ''
   id: number | ''
@@ -56,15 +47,6 @@ const error = ref<string | null>(null)
 const total = ref(0)
 const page = ref(1)
 const pageSize = 10
-
-const stats = ref<Stats>({
-  profiles: '—',
-  teachers: '—',
-  students: '—',
-  sm2: '—',
-  fsrs: '—',
-  avatars: '—',
-})
 
 const filters = ref<Filters>({
   owner: '',
@@ -159,7 +141,6 @@ onMounted(fetchOwners)
 
 <template>
   <!-- UI contract for tasks 5, 7, 8 (script blocks deliberately unchanged):
-    stats: { profiles, teachers, students, sm2, fsrs, avatars } from backend aggregate actions, across all matching rows before pagination.
     filters: { owner, id, avatar, user, role, srs }; empty string means no filter.
     isSuperuser: boolean; owners: { id, username }[] for the owner selector.
     applyFilters(), clearFilters(): update API query params and reset to page 1 using the existing Axios/watch pattern.
@@ -172,40 +153,6 @@ onMounted(fetchOwners)
       <h1 class="page-title">Profiles</h1>
     </div>
   </header>
-
-  <section class="stats-grid" aria-label="Statistics">
-    <div class="stat">
-      <span class="stat__label">Profiles</span>
-      <span class="stat__value">{{ stats.profiles }}</span>
-      <span class="stat__sub">COUNT(profile)</span>
-    </div>
-    <div class="stat">
-      <span class="stat__label">Teachers</span>
-      <span class="stat__value">{{ stats.teachers }}</span>
-      <span class="stat__sub">role = teacher</span>
-    </div>
-    <div class="stat">
-      <span class="stat__label">Students</span>
-      <span class="stat__value">{{ stats.students }}</span>
-      <span class="stat__sub">role = student</span>
-    </div>
-    <div class="stat">
-      <span class="stat__label">On SM-2</span>
-      <span class="stat__value">{{ stats.sm2 }}</span>
-      <span class="stat__sub">algorithm assignment</span>
-    </div>
-    <div class="stat">
-      <span class="stat__label">On FSRS</span>
-      <span class="stat__value">{{ stats.fsrs }}</span>
-      <span class="stat__sub">algorithm assignment</span>
-    </div>
-    <div class="stat">
-      <span class="stat__label">Avatar images</span>
-      <span class="stat__value">{{ stats.avatars }}</span>
-      <span class="stat__sub">COUNT(avatar)</span>
-    </div>
-  </section>
-
 
   <div v-if="error" class="alert alert--error" role="alert">{{ error }}</div>
   <section class="card card--flush" :aria-busy="loading">

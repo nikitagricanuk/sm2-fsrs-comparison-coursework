@@ -25,12 +25,6 @@ import {ref, onBeforeMount, onMounted, computed, watch} from 'vue'
   const profileStore = useProfileStore()
   const { isTeacher, isSuperuser } = storeToRefs(profileStore)
 
-  interface Stats {
-    disciplines: number | '—'
-    decks: number | '—'
-    groups: number | '—'
-  }
-
   interface Filters {
     owner: number | ''
     name: string
@@ -64,12 +58,6 @@ import {ref, onBeforeMount, onMounted, computed, watch} from 'vue'
   const total = ref(0)
   const page = ref(1)
   const pageSize = 10
-
-  const stats = ref<Stats>({
-    disciplines: '—',
-    decks: '—',
-    groups: '—',
-  })
 
   const filters = ref<Filters>({
     owner: '',
@@ -210,7 +198,6 @@ import {ref, onBeforeMount, onMounted, computed, watch} from 'vue'
 
 <template>
   <!-- UI contract for tasks 5, 7, 8 (script blocks deliberately unchanged):
-    stats: { disciplines, decks, groups } from backend aggregate actions, across all matching rows before pagination.
     filters: { owner, name, description, teacher, group, createdFrom, createdTo }; empty string means no filter.
     isTeacher, isSuperuser: boolean; owners: { id, username }[] for the owner selector.
     applyFilters(), clearFilters(): update API query params and reset to page 1 using the existing Axios/watch pattern.
@@ -223,25 +210,6 @@ import {ref, onBeforeMount, onMounted, computed, watch} from 'vue'
       <h1 class="page-title">Disciplines</h1>
     </div>
   </header>
-
-  <section class="stats-grid" aria-label="Statistics">
-    <div class="stat">
-      <span class="stat__label">Disciplines</span>
-      <span class="stat__value">{{ stats.disciplines }}</span>
-      <span class="stat__sub">COUNT(discipline)</span>
-    </div>
-    <div class="stat">
-      <span class="stat__label">Decks</span>
-      <span class="stat__value">{{ stats.decks }}</span>
-      <span class="stat__sub">across disciplines</span>
-    </div>
-    <div class="stat">
-      <span class="stat__label">Groups enrolled</span>
-      <span class="stat__value">{{ stats.groups }}</span>
-      <span class="stat__sub">distinct groups</span>
-    </div>
-  </section>
-
 
   <section v-if="isTeacher || isSuperuser" class="card">
     <h2 class="section-title">New discipline</h2>
