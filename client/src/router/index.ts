@@ -12,6 +12,7 @@ const router = createRouter({
     { path: '/tests', name: 'tests', component: () => import('../views/TestsView.vue') },
     { path: '/disciplines/:disciplineId/tests/:testId', name: 'test-attempt', component: () => import('../views/TestAttemptView.vue') },
     { path: '/progress', name: 'progress', component: () => import('../views/ProgressView.vue') },
+    { path: '/my-avatar', name: 'my-avatar', component: () => import('../views/MyAvatarView.vue') },
 
     // teacher / manage
     { path: '/disciplines', name: 'disciplines', component: () => import('../views/DisciplinesView.vue') },
@@ -38,6 +39,14 @@ router.beforeEach(async (to) => {
     await initialProfile
     if (!profile.isAuthenticated) return { name: 'login' }
     return { name: profile.isTeacher || profile.isSuperuser ? 'disciplines' : 'decks' }
+  }
+
+  if (to.name === 'my-avatar' || to.name === 'profiles') {
+    await initialProfile
+    if (!profile.isAuthenticated) return { name: 'login' }
+    if (to.name === 'profiles' && !profile.isTeacher && !profile.isSuperuser) {
+      return { name: 'my-avatar' }
+    }
   }
 })
 

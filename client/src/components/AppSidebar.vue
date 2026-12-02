@@ -2,8 +2,11 @@
   // Original markup and script: git commit 8799320, same file path.
   import useProfileStore from '@/stores/profileStore'
   import { storeToRefs } from 'pinia'
+  import { RouterLink, useRoute, useRouter } from 'vue-router'
 
   const profileStore = useProfileStore()
+  const route = useRoute()
+  const router = useRouter()
 
   const {
     isAuthenticated,
@@ -15,11 +18,8 @@
 
   async function logout() {
     await profileStore.logout()
+    if (route.name === 'my-avatar') await router.replace({ name: 'login' })
   }
-
-  // Expects in scope (to add in this script; already bound in the template):
-  //   isAuthenticated: boolean; userName: string | null — from profileStore via storeToRefs.
-  //   logout(): Promise<void> — call profileStore.logout(), then navigate to /login.
 </script>
 
 <template>
@@ -50,22 +50,25 @@
       <RouterLink to="/decks">My decks</RouterLink>
       <RouterLink to="/study">Study session</RouterLink>
       <RouterLink to="/tests">Tests</RouterLink>
-      <RouterLink to="/profiles">My avatar</RouterLink>
     </nav>
     <div class="sidebar__foot">
       <a href="/admin/" class="btn">Django admin</a>
       <RouterLink v-if="!isAuthenticated" to="/login" class="btn">Sign in</RouterLink>
       <button v-else class="btn" type="button" @click="logout">Sign out</button>
-      <div class="user-chip">
+      <component
+        :is="isAuthenticated ? RouterLink : 'div'"
+        :to="isAuthenticated ? { name: 'my-avatar' } : undefined"
+        class="user-chip"
+      >
         <div class="avatar">
-          <img v-if="avatar_url" :src="avatar_url" alt="Your avatar" class="avatar-image">
-          <span v-else>RL</span>
+          <img v-if="avatar_url" :src="avatar_url" alt="" class="avatar-image">
+          <span v-else aria-hidden="true">RL</span>
         </div>
         <div class="user-chip__text">
           <span class="user-chip__name">{{ userName ?? 'Guest' }}</span>
-          <span class="user-chip__role">{{ isAuthenticated ? 'Signed in' : 'Not signed in' }}</span>
+          <span class="user-chip__role">{{ isAuthenticated ? 'My avatar' : 'Not signed in' }}</span>
         </div>
-      </div>
+      </component>
     </div>
   </aside>
 

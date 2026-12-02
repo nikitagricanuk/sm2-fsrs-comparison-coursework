@@ -40,6 +40,10 @@ class TeacherProfileViewSet(viewsets.ReadOnlyModelViewSet):
     filter_backends = [DjangoFilterBackend]
     filterset_class = ProfileFilter
 
+    @action(detail=True, methods=["get"], url_path="avatars")
+    def avatars(self, request, pk=None):
+        return avatar_history_response(self.get_object(), request.user)
+
 def avatar_history_response(profile, user):
     photos = profile.avatars.order_by("-uploaded_at", "-pk")
 
@@ -138,10 +142,6 @@ class ProfileViewSet(viewsets.GenericViewSet):
         avatar = request.user.profile.set_avatar(image)
         return Response({"avatar_url": avatar.image.url})
 
-    @action(detail=True, methods=["get"], url_path="avatars")
-    def avatars(self, request, pk=None):
-        return avatar_history_response(self.get_object(), request.user)
-
     @action(detail=False, methods=["get"], url_path="avatars", permission_classes=[permissions.IsAuthenticated])
     def avatars(self, request):
         return avatar_history_response(request.user.profile, request.user)
@@ -181,6 +181,7 @@ class FlashcardViewSet(viewsets.ModelViewSet):
         return Response(FlashcardSerializer(flashcard).data)
 
 class ReviewViewSet(viewsets.GenericViewSet):
+    queryset = Flashcard.objects.all()
     serializer_class = ReviewSerializer
     permission_classes = [permissions.IsAuthenticated]
 

@@ -24,7 +24,7 @@ class GroupSerializer(serializers.ModelSerializer):
 class DisciplineSerializer(serializers.ModelSerializer):
     teacher_name = serializers.CharField(source="teacher.username", read_only=True)
     decks_count = serializers.IntegerField(source="decks.count", read_only=True)
-    groups_info = GroupSerializer(source="groups", many=True, read_only=True)
+    groups_info =  GroupSerializer(source="groups", many=True, read_only=True)
 
     class Meta:
         model = Discipline

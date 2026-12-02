@@ -5,21 +5,7 @@ import useProfileStore from "@/stores/profileStore.ts";
 import {storeToRefs} from "pinia";
 
 const profileStore = useProfileStore()
-const { isTeacher, isSuperuser } = storeToRefs(profileStore)
-
-const profileImageRef = ref()
-
-async function onAvatarPicked() {
-  const formData = new FormData()
-
-  const file = profileImageRef.value?.files?.[0]
-  if (!file) return
-
-  formData.append('profile_image', file)
-
-  await axios.put('/api/profile/update-avatar/', formData)
-  await profileStore.fetchMe()
-}
+const { isSuperuser } = storeToRefs(profileStore)
 
 interface Stats {
   profiles: number | '—'
@@ -61,15 +47,6 @@ const avatarStats = ref({
   firstUploaded: '',
   lastUploaded: '',
 })
-
-const canEditAvatarHistory = ref(false)
-
-async function openMyAvatarHistory() {
-  const r = await axios.get('/api/profile/avatars/')
-  avatarProfile.value = r.data.profile
-  avatars.value = r.data.avatars
-  avatarStats.value = r.data.stats
-}
 
 const profiles = ref<Profile[]>([])
 
@@ -175,37 +152,7 @@ async function openAvatarHistory(profile: Profile) {
   avatarProfile.value = r.data.profile
   avatars.value = r.data.avatars
   avatarStats.value = r.data.stats
-  canEditAvatarHistory.value = r.data.can_edit
 }
-
-async function onAvatarReplaced() {
-  if (!avatarProfile.value) return
-
-  const formData = new FormData()
-
-  const file = profileImageRef.value?.files?.[0]
-  if (!file) return
-
-  formData.append('profile_image', file)
-
-  await axios.put(`/api/profiles/${avatarProfile.value.id}/update-avatar/`, formData)
-  await openAvatarHistory(avatarProfile.value)
-}
-
-async function onAvatarUse(photo: Avatar) {
-  if (!avatarProfile.value) return
-
-  await axios.put(`/api/profiles/${avatarProfile.value.id}/use-avatar/`, { avatar_id: photo.id })
-  await openAvatarHistory(avatarProfile.value)
-}
-
-async function onAvatarDelete(photo: Avatar) {
-  if (!avatarProfile.value) return
-
-  await axios.delete(`/api/profiles/${avatarProfile.value.id}/delete-avatar/`, { data: { avatar_id: photo.id } })
-  await openAvatarHistory(avatarProfile.value)
-}
-
 
 onMounted(fetchOwners)
 </script>
@@ -214,7 +161,7 @@ onMounted(fetchOwners)
   <!-- UI contract for tasks 5, 7, 8 (script blocks deliberately unchanged):
     stats: { profiles, teachers, students, sm2, fsrs, avatars } from backend aggregate actions, across all matching rows before pagination.
     filters: { owner, id, avatar, user, role, srs }; empty string means no filter.
-    isTeacher, isSuperuser: boolean; owners: { id, username }[] for the owner selector.
+    isSuperuser: boolean; owners: { id, username }[] for the owner selector.
     applyFilters(), clearFilters(): update API query params and reset to page 1 using the existing Axios/watch pattern.
     Backend: enforce creator ownership, permit superuser cross-user access, and apply filters before pagination/aggregation.
     Dates/ranges and JSON/image-presence filters require backend support. Do not filter only the current page.
@@ -222,14 +169,11 @@ onMounted(fetchOwners)
   <header class="page-header">
     <div class="page-header__titles">
       <span class="crumbs">Manage / Profiles</span>
-      <h1 class="page-title">{{ isTeacher || isSuperuser ? 'Profiles' : 'My avatar' }}</h1>
-    </div>
-    <div class="page-header__actions">
-      <button class="btn btn--primary" type="button" @click="openMyAvatarHistory">My avatar history</button>
+      <h1 class="page-title">Profiles</h1>
     </div>
   </header>
 
-  <section v-if="isTeacher || isSuperuser" class="stats-grid" aria-label="Statistics">
+  <section class="stats-grid" aria-label="Statistics">
     <div class="stat">
       <span class="stat__label">Profiles</span>
       <span class="stat__value">{{ stats.profiles }}</span>
@@ -264,7 +208,7 @@ onMounted(fetchOwners)
 
 
   <div v-if="error" class="alert alert--error" role="alert">{{ error }}</div>
-  <section v-if="isTeacher || isSuperuser" class="card card--flush" :aria-busy="loading">
+  <section class="card card--flush" :aria-busy="loading">
     <div class="table-toolbar">
       <span class="muted">Profiles</span>
       <span class="num muted">{{ profiles.length }} of {{ total }} records</span>
@@ -321,16 +265,6 @@ onMounted(fetchOwners)
     </div>
   </section>
 
-  <!-- Avatar/album UI contract (tasks 3, 4):
-    openMyAvatarHistory(): load the signed-in user's own profile and history; students must not request the teacher-only profile list.
-    Extend Profile with avatar_url: string | null. avatarProfile: Profile | null; openAvatarHistory(profile) selects it and loads all its photos.
-    avatars: { id, src, uploaded_at, is_current }[]; avatarStats: { count, firstUploaded, lastUploaded } from backend aggregates.
-    onAvatarPicked(event), onAvatarReplaced(event): upload a File using FormData; refresh current avatar and the retained history.
-    onAvatarUse(photo), onAvatarDelete(photo): update/remove through APIs, then refresh the album/profile.
-    imageViewer: { src, caption } | null; openImage(src, caption) sets it.
-    Backend: add a Profile image field plus an avatar-history model with FK to Profile; authorise access server-side.
-    Keep historical images when changing the current avatar. Profile becomes the second image-bearing model after Flashcard.
-  -->
   <section v-if="avatarProfile" class="card" aria-label="Avatar history">
     <div class="card__head">
       <div>
@@ -344,10 +278,6 @@ onMounted(fetchOwners)
         <img :src="avatarProfile.avatar_url" alt="Current avatar">
       </button>
       <div v-else class="avatar avatar-current" aria-label="No avatar">{{ avatarProfile.user ?? avatarProfile.id }}</div>
-      <div v-if="canEditAvatarHistory" class="page-header__actions">
-        <label class="btn btn--primary">Upload new avatar<input class="sr-only" ref="profileImageRef" type="file" name="profile_image" accept="image/*" @change="onAvatarPicked"></label>
-        <label v-if="avatarProfile.avatar_url" class="btn">Replace current image<input class="sr-only" type="file" accept="image/*" @change="onAvatarReplaced"></label>
-      </div>
     </div>
     <div class="album-summary">
       <span class="num">{{ avatarStats.count }} photos</span>
@@ -361,10 +291,6 @@ onMounted(fetchOwners)
           <img :src="photo.src" alt="Previous avatar" loading="lazy">
         </button>
         <figcaption class="hint">{{ new Date(photo.uploaded_at).toLocaleDateString() }}<span v-if="photo.is_current"> · Current</span></figcaption>
-        <div v-if="canEditAvatarHistory" class="avatar-history__actions">
-          <button class="btn btn--sm" type="button" :disabled="photo.is_current" @click="onAvatarUse(photo)">Use avatar</button>
-          <button class="btn btn--link" type="button" @click="onAvatarDelete(photo)">Delete</button>
-        </div>
       </figure>
       <p v-if="!avatars.length" class="muted">No avatar history yet.</p>
     </div>
