@@ -43,12 +43,14 @@
       <RouterLink to="/disciplines">Disciplines</RouterLink>
       <RouterLink to="/groups">Student groups</RouterLink>
       <RouterLink to="/decks">Decks</RouterLink>
+      <RouterLink to="/tests">Tests</RouterLink>
       <RouterLink to="/profiles">Profiles</RouterLink>
       <RouterLink to="/reviews">Review logs</RouterLink>
     </nav>
     <nav v-else-if="isAuthenticated" class="nav" aria-label="Student navigation">
       <RouterLink to="/" exact-active-class="router-link-active">My decks</RouterLink>
       <RouterLink to="/study">Study session</RouterLink>
+      <RouterLink to="/tests">Tests</RouterLink>
       <RouterLink to="/profiles">My avatar</RouterLink>
     </nav>
     <div class="sidebar__foot">

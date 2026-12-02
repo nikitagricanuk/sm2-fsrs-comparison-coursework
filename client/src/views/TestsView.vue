@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BaseModal from '../components/BaseModal.vue'
 import {computed, onBeforeMount, ref, watch} from "vue";
 import axios from 'axios'
 import useProfileStore from "@/stores/profileStore.ts";
@@ -20,6 +21,15 @@ interface Test {
   discipline: number
   created_at: string
 }
+
+interface TestInput {
+  name: string
+  description: string
+  discipline: number | ''
+}
+
+const testToAdd = ref<TestInput>({ name: '', description: '', discipline: '' })
+const testToEdit = ref<(TestInput & { id: number }) | null>(null)
 
 const disciplines = ref<Discipline[]>([])
 const selectedDisciplineId = ref<number | ''>('')
@@ -62,6 +72,42 @@ function goTo(requestedPage: number) {
   page.value = requestedPage
 }
 
+async function onTestAdd(): Promise<void> {
+  const { name, description, discipline } = testToAdd.value
+  await axios.post(`/api/disciplines/${discipline}/tests/`, { name, description })
+  testToAdd.value = { name: '', description: '', discipline: '' }
+  selectedDisciplineId.value = discipline
+  onDisciplineChange()
+}
+
+function onTestEditClick(row: Test): void {
+  testToEdit.value = {
+    id: row.id,
+    name: row.name,
+    description: row.description ?? '',
+    discipline: row.discipline,
+  }
+}
+
+async function onUpdateTest(): Promise<void> {
+  if (!testToEdit.value) {
+    return
+  }
+  const { id, name, description, discipline } = testToEdit.value
+  await axios.put(`/api/disciplines/${discipline}/tests/${id}/`, { name, description })
+  testToEdit.value = null
+  await fetchTests()
+}
+
+async function onRemoveClick(row: Test): Promise<void> {
+  await axios.delete(`/api/disciplines/${row.discipline}/tests/${row.id}/`, {})
+  if (page.value > 1 && tests.value.length === 1) {
+    goTo(page.value - 1)
+  } else {
+    await fetchTests()
+  }
+}
+
 watch(page, fetchTests)
 onBeforeMount(fetchDisciplines)
 </script>
@@ -76,19 +122,33 @@ onBeforeMount(fetchDisciplines)
   -->
   <header class="page-header">
     <div class="page-header__titles">
-      <span class="crumbs"><RouterLink to="/">Home</RouterLink></span>
+      <span v-if="isTeacher || isSuperuser" class="crumbs">Manage / Tests</span>
+      <span v-else class="crumbs"><RouterLink to="/">Home</RouterLink></span>
       <h1 class="page-title">Tests</h1>
-      <p class="section-sub">
-        {{ isTeacher || isSuperuser
-          ? 'Review student results and flashcard activity by discipline.'
-          : 'Study your flashcards, then take a test when you feel ready.' }}
-      </p>
+      <p v-if="!isTeacher && !isSuperuser" class="section-sub">Study your flashcards, then take a test when you feel ready.</p>
     </div>
   </header>
 
+  <section v-if="isTeacher || isSuperuser" class="card">
+    <h2 class="section-title">New test</h2>
+    <form class="label" @submit.prevent.stop="onTestAdd">
+      <label class="label">Name<input v-model="testToAdd.name" class="input" type="text" maxlength="100" required></label>
+      <label class="label">Description<textarea v-model="testToAdd.description" class="input" rows="3" required /></label>
+      <label class="label">Discipline
+        <select v-model="testToAdd.discipline" class="input" required>
+          <option disabled value="">Select a discipline</option>
+          <option v-for="d in disciplines" :key="d.id" :value="d.id">{{ d.name }}</option>
+        </select>
+      </label>
+      <div class="page-header__actions">
+        <button class="btn btn--primary" type="submit">Add test</button>
+      </div>
+    </form>
+  </section>
+
   <section class="card card--flush" aria-labelledby="available-tests-heading" :aria-busy="loading">
     <div class="table-toolbar">
-      <h2 id="available-tests-heading" class="section-title">Available tests</h2>
+      <h2 id="available-tests-heading" class="section-title">{{ isTeacher || isSuperuser ? 'Test list' : 'Available tests' }}</h2>
       <label class="label label--inline">
         Discipline
         <select v-model="selectedDisciplineId" class="input" @change="onDisciplineChange">
@@ -107,20 +167,36 @@ onBeforeMount(fetchDisciplines)
     <p v-else-if="!tests.length" class="table__empty">There are no tests for this discipline yet.</p>
 
     <template v-else>
-      <ul aria-label="Tests in the selected discipline" style="list-style: none; margin: 0; padding: 0">
+      <div v-if="isTeacher || isSuperuser" class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Name</th><th>Discipline</th><th>Created</th><th class="table__actions"><span class="sr-only">Actions</span></th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="test in tests" :key="test.id">
+              <td><span class="table__title">{{ test.name }}</span><div class="table__desc">{{ test.description }}</div></td>
+              <td>{{ disciplines.find(item => item.id === test.discipline)?.name ?? `Discipline #${test.discipline}` }}</td>
+              <td class="num muted">{{ new Date(test.created_at).toLocaleDateString() }}</td>
+              <td class="table__actions">
+                <RouterLink :to="`/disciplines/${test.discipline}/tests/${test.id}/performance`" :aria-label="`View performance for ${test.name}`" class="btn btn--sm">View performance</RouterLink>
+                <button class="icon-btn" type="button" :aria-label="`Edit test ${test.id}`" @click="onTestEditClick(test)">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z" /></svg>
+                </button>
+                <button class="icon-btn" type="button" :aria-label="`Delete test ${test.id}`" @click="onRemoveClick(test)">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 4.5h10M6.5 2.5h3M4.5 4.5l.7 9h5.6l.7-9" /></svg>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <ul v-else aria-label="Tests in the selected discipline" style="list-style: none; margin: 0; padding: 0">
         <li v-for="test in tests" :key="test.id" class="table-toolbar">
           <div style="flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere">
             <h3 class="section-title">{{ test.name }}</h3>
             <p v-if="test.description" class="section-sub">{{ test.description }}</p>
           </div>
           <RouterLink
-            v-if="isTeacher || isSuperuser"
-            :to="`/disciplines/${test.discipline}/tests/${test.id}/performance`"
-            :aria-label="`View performance for ${test.name}`"
-            class="btn btn--sm"
-          >View performance</RouterLink>
-          <RouterLink
-            v-else
             :to="`/disciplines/${test.discipline}/tests/${test.id}`"
             :aria-label="`Open ${test.name}`"
             class="btn btn--primary btn--sm"
@@ -141,4 +217,16 @@ onBeforeMount(fetchDisciplines)
       </nav>
     </template>
   </section>
+
+  <BaseModal v-if="testToEdit && (isTeacher || isSuperuser)" @close="testToEdit = null">
+    <template #title>Edit test</template>
+    <form id="edit-test-form" class="label" @submit.prevent.stop="onUpdateTest">
+      <label class="label">Name<input v-model="testToEdit.name" class="input" type="text" maxlength="100" required></label>
+      <label class="label">Description<textarea v-model="testToEdit.description" class="input" rows="3" required /></label>
+    </form>
+    <template #footer>
+      <button class="btn" type="button" @click="testToEdit = null">Cancel</button>
+      <button class="btn btn--primary" type="submit" form="edit-test-form">Save changes</button>
+    </template>
+  </BaseModal>
 </template>
