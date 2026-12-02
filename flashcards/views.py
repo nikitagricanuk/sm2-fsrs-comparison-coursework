@@ -15,7 +15,7 @@ from rest_framework.response import Response
 
 from flashcards.filters import DeckFilter, FlashcardFilter, DisciplineFilter, GroupFilter, ProfileFilter, \
     ReviewLogFilter, TestFilter
-from flashcards.models import Answer, Deck, Flashcard, Discipline, Group, Profile, ReviewLog, Test
+from flashcards.models import Answer, Deck, Flashcard, Discipline, Group, Profile, ReviewLog, Test, Question
 from flashcards.serialisers import DeckSerializer, FlashcardSerializer, DisciplineSerializer, ReviewSerializer, \
     GroupSerializer, ProfileSerializer, ReviewLogSerializer, TestSerializer
 
@@ -275,6 +275,40 @@ class TestViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         discipline = get_object_or_404(Discipline, pk=self.kwargs["discipline_pk"])
         serializer.save(discipline=discipline)
+
+    @action(detail=True, methods=["post"], url_path="add-question", permission_classes=[permissions.IsAuthenticated, IsTeacher | IsSuperuser])
+    def add_question(self, request, discipline_pk=None, pk=None):
+        test = get_object_or_404(Test, pk=pk, discipline_id=discipline_pk)
+        question_text = request.data.get("question_text")
+        options = request.data.get("options", [])
+        if not question_text or not options:
+            raise ValidationError({"detail": "Question text and options are required."})
+        question = test.questions.create(text=question_text)
+        for option in options:
+            question.answers.create(text=option.get("label"), is_correct=option.get("is_correct", False))
+        return Response({"question_id": question.pk}, status=201)
+
+    @action(detail=True, methods=["patch"], url_path="update-question", permission_classes=[permissions.IsAuthenticated, IsTeacher | IsSuperuser])
+    def update_question(self, request, discipline_pk=None, pk=None):
+        test = get_object_or_404(Test, pk=pk, discipline_id=discipline_pk)
+        question = get_object_or_404(Question, pk=request.data.get("question_id"), test=test)
+        question_text = request.data.get("question_text")
+        options = request.data.get("options", [])
+        if not question_text or not options:
+            raise ValidationError({"detail": "Question text and options are required."})
+        question.text = question_text
+        question.save()
+        question.answers.all().delete()
+        for option in options:
+            question.answers.create(text=option.get("label"), is_correct=option.get("is_correct", False))
+        return Response({"question_id": question.pk}, status=200)
+
+    @action(detail=True, methods=["delete"], url_path="delete-question", permission_classes=[permissions.IsAuthenticated, IsTeacher | IsSuperuser])
+    def delete_question(self, request, discipline_pk=None, pk=None):
+        test = get_object_or_404(Test, pk=pk, discipline_id=discipline_pk)
+        question = get_object_or_404(Question, pk=request.data.get("question_id"), test=test)
+        question.delete()
+        return Response(status=204)
 
     @action(detail=True, methods=["get"], url_path="get-questions", permission_classes=[permissions.IsAuthenticated])
     def get_questions(self, request, discipline_pk=None, pk=None):
