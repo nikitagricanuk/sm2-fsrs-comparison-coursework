@@ -4,6 +4,7 @@ from django.db import transaction
 from django.db.models import Count, Avg, F, Min, Q, Max, Prefetch
 from django.db.models.functions import Length
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
 from fsrs import Scheduler as FSRSScheduler, Rating
@@ -175,10 +176,19 @@ class FlashcardViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=["get"], url_path="get-random")
     def get_random(self, request, deck_pk=None):
         deck = get_object_or_404(Deck, pk=deck_pk)
-        flashcard = deck.flashcards.order_by("?").first()  # TODO: "due" filtering
-        if flashcard is None:
-            return Response(status=204)  # empty deck
-        return Response(FlashcardSerializer(flashcard).data)
+        use_fsrs = request.user.profile.srs == Profile.UseSRS.fsrs
+        now = timezone.now()
+
+        for flashcard in deck.flashcards.order_by("?").iterator():
+            if use_fsrs:
+                is_due = not flashcard.card_data_fsrs or flashcard.get_fsrs_card().due <= now
+            else:
+                is_due = not flashcard.card_data_sm2 or flashcard.get_sm2_card().due <= now
+
+            if is_due:
+                return Response(FlashcardSerializer(flashcard).data)
+
+        return Response(status=204)
 
 class ReviewViewSet(viewsets.GenericViewSet):
     queryset = Flashcard.objects.all()

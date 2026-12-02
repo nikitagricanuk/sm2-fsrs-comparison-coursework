@@ -165,7 +165,7 @@ onBeforeMount(() => {
     </main>
 
     <main v-else class="study__main">
-      <p class="muted">This deck has no flashcards.</p>
+      <p class="muted" role="status">No cards due right now.</p>
     </main>
   </div>
 </template>
