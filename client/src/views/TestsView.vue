@@ -1,3 +1,71 @@
+<script setup lang="ts">
+import {computed, onBeforeMount, ref, watch} from "vue";
+import axios from 'axios'
+import useProfileStore from "@/stores/profileStore.ts";
+import {storeToRefs} from "pinia";
+
+const profileStore = useProfileStore()
+
+const { isTeacher, isSuperuser } = storeToRefs(profileStore)
+
+interface Discipline {
+  id: number
+  name: string
+}
+
+interface Test {
+  id: number
+  name: string
+  description: string | null
+  discipline: number
+  created_at: string
+}
+
+const disciplines = ref<Discipline[]>([])
+const selectedDisciplineId = ref<number | ''>('')
+
+const tests = ref<Test[]>([])
+const loading = ref(false)
+const error = ref<string | null>(null)
+const page = ref(1)
+const total = ref(0)
+const pageSize = 10
+
+const pageCount = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
+
+async function fetchDisciplines() {
+  loading.value = true
+  const r = await axios.get('/api/disciplines/')
+  disciplines.value = r.data.results
+  loading.value = false
+}
+
+async function fetchTests() {
+  loading.value = true
+  const r = await axios.get(`/api/disciplines/${selectedDisciplineId.value}/tests/`, {
+    params: { page: page.value },
+  })
+  tests.value = r.data.results
+  total.value = r.data.count
+  loading.value = false
+}
+
+function onDisciplineChange() {
+  if (page.value === 1) {
+    fetchTests()
+  } else {
+    page.value = 1
+  }
+}
+
+function goTo(requestedPage: number) {
+  page.value = requestedPage
+}
+
+watch(page, fetchTests)
+onBeforeMount(fetchDisciplines)
+</script>
+
 <template>
   <!-- Template bindings
     Route: /tests. isTeacher and isSuperuser come from the profile store.

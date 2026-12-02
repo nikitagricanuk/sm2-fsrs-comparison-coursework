@@ -1,3 +1,50 @@
+<script setup lang="ts">
+import { computed, onBeforeMount, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import axios from 'axios'
+import useProfileStore from "@/stores/profileStore.ts";
+import {storeToRefs} from "pinia";
+
+const profileStore = useProfileStore()
+const { isTeacher, isSuperuser } = storeToRefs(profileStore)
+
+const route = useRoute()
+const disciplineId = computed(() => Number(route.params.disciplineId))
+const testId = computed(() => Number(route.params.testId))
+
+interface Attempt {
+  id: number
+  studentName: string
+  groupName?: string
+  submitted_at: string
+  correct_count: number
+  question_count: number
+  passed?: boolean | null
+  flashcardStats: { cardsReviewed: number; reviewCount: number } | null
+}
+
+const test = ref<{ name: string } | null>(null)
+const disciplineName = ref('')
+const attempts = ref<Attempt[]>([])
+const loading = ref(false)
+const error = ref<string | null>(null)
+
+async function fetchPerformance() {
+  loading.value = true
+  const reportResponse = await axios.get(`/api/disciplines/${disciplineId.value}/tests/${testId.value}/performance/`)
+  const disciplineResponse = await axios.get(`/api/disciplines/${disciplineId.value}/`)
+  test.value = reportResponse.data.test
+  attempts.value = reportResponse.data.attempts
+  disciplineName.value = disciplineResponse.data.name
+  loading.value = false
+}
+
+onBeforeMount(async () => {
+  await profileStore.fetchMe()
+  if (isTeacher.value || isSuperuser.value) await fetchPerformance()
+})
+</script>
+
 <template>
   <!-- Template bindings
     Route: /disciplines/:disciplineId/tests/:testId/performance.

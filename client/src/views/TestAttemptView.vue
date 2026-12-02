@@ -1,3 +1,88 @@
+<script setup lang="ts">
+import { computed, onBeforeMount, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import axios from 'axios'
+
+const route = useRoute()
+const disciplineId = computed(() => Number(route.params.disciplineId))
+const testId = computed(() => Number(route.params.testId))
+
+interface Test {
+  id: number
+  name: string
+  description: string | null
+  discipline: number
+}
+
+interface Deck {
+  id: number
+  title: string
+}
+
+interface Question {
+  id: number
+  question_text: string
+  options: { value: number; label: string }[]
+}
+
+interface Result {
+  score: number
+  total: number
+  percentage: number
+}
+
+const test = ref<Test | null>(null)
+const disciplineName = ref('')
+const studyDecks = ref<Deck[]>([])
+const loading = ref(false)
+const error = ref<string | null>(null)
+
+const questions = ref<Question[] | null>(null)
+const starting = ref(false)
+const startError = ref<string | null>(null)
+const selectedAnswers = ref<Record<number, number>>({})
+const answeredCount = computed(() => Object.keys(selectedAnswers.value).length)
+const submitting = ref(false)
+const submitError = ref<string | null>(null)
+const result = ref<Result | null>(null)
+
+async function fetchTest() {
+  loading.value = true
+  const testResponse = await axios.get(`/api/disciplines/${disciplineId.value}/tests/${testId.value}/`)
+  const disciplineResponse = await axios.get(`/api/disciplines/${disciplineId.value}/`)
+  const decksResponse = await axios.get(`/api/disciplines/${disciplineId.value}/decks/`)
+  test.value = testResponse.data
+  disciplineName.value = disciplineResponse.data.name
+  studyDecks.value = decksResponse.data.results
+  loading.value = false
+}
+
+async function startAttempt() {
+  starting.value = true
+  const r = await axios.get(`/api/disciplines/${disciplineId.value}/tests/${testId.value}/get-questions/`)
+  questions.value = r.data.questions
+  starting.value = false
+}
+
+function cancelAttempt() {
+  questions.value = null
+  selectedAnswers.value = {}
+}
+
+async function submitAttempt() {
+  submitting.value = true
+  const answers = Object.entries(selectedAnswers.value).map(([questionId, selectedOption]) => ({
+    question_id: Number(questionId),
+    selected_option: selectedOption,
+  }))
+  const r = await axios.post(`/api/disciplines/${disciplineId.value}/tests/${testId.value}/submit/`, { answers })
+  result.value = r.data
+  submitting.value = false
+}
+
+onBeforeMount(fetchTest)
+</script>
+
 <template>
   <!-- Template bindings
     Route: /disciplines/:disciplineId/tests/:testId.

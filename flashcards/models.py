@@ -154,7 +154,7 @@ class TestAttempt(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     correct_count = models.PositiveIntegerField()
     question_count = models.PositiveIntegerField()
-    passed = models.BooleanField()
+    passed = models.BooleanField(null=True)
     submitted_at = models.DateTimeField(auto_now_add=True)
 
 class Group(models.Model):

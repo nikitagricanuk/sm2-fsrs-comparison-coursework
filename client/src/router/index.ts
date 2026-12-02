@@ -8,10 +8,13 @@ const router = createRouter({
     // student
     { path: '/', name: 'dashboard', component: () => import('../views/StudentDashboardView.vue') },
     { path: '/study/:deckId?', name: 'study', component: () => import('../views/StudyView.vue'), meta: { bare: true } },
+    { path: '/tests', name: 'tests', component: () => import('../views/TestsView.vue') },
+    { path: '/disciplines/:disciplineId/tests/:testId', name: 'test-attempt', component: () => import('../views/TestAttemptView.vue') },
     { path: '/progress', name: 'progress', component: () => import('../views/ProgressView.vue') },
 
     // teacher / manage
     { path: '/disciplines', name: 'disciplines', component: () => import('../views/DisciplinesView.vue') },
+    { path: '/disciplines/:disciplineId/tests/:testId/performance', name: 'test-performance', component: () => import('../views/TestPerformanceView.vue') },
     { path: '/groups', name: 'groups', component: () => import('../views/GroupsView.vue') },
     { path: '/decks', name: 'decks', component: () => import('../views/DecksView.vue') },
     { path: '/decks/:id', name: 'deck', component: () => import('../views/DeckDetailView.vue') },

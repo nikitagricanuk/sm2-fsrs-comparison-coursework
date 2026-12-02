@@ -1,13 +1,13 @@
 import profile
 
 from django.db import transaction
-from django.db.models import Count, Avg, Min, Q, Max
+from django.db.models import Count, Avg, F, Min, Q, Max
 from django.db.models.functions import Length
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema
 from fsrs import Scheduler as FSRSScheduler, Rating
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from sm_2 import Scheduler as SM2Scheduler
 from rest_framework import viewsets, permissions, mixins
 from rest_framework.decorators import action
@@ -15,7 +15,7 @@ from rest_framework.response import Response
 
 from flashcards.filters import DeckFilter, FlashcardFilter, DisciplineFilter, GroupFilter, ProfileFilter, \
     ReviewLogFilter, TestFilter
-from flashcards.models import Deck, Flashcard, Discipline, Group, Profile, ReviewLog, Test
+from flashcards.models import Answer, Deck, Flashcard, Discipline, Group, Profile, ReviewLog, Test
 from flashcards.serialisers import DeckSerializer, FlashcardSerializer, DisciplineSerializer, ReviewSerializer, \
     GroupSerializer, ProfileSerializer, ReviewLogSerializer, TestSerializer
 
@@ -279,14 +279,17 @@ class TestViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["get"], url_path="get-questions", permission_classes=[permissions.IsAuthenticated])
     def get_questions(self, request, discipline_pk=None, pk=None):
         test = get_object_or_404(Test, pk=pk, discipline_id=discipline_pk)
-        questions = test.questions.order_by("id")
+        questions = test.questions.order_by("id").prefetch_related("answers")
         return Response({
             "test": TestSerializer(test).data,
             "questions": [
                 {
                     "id": question.pk,
-                    "question_text": question.question_text,
-                    "options": question.options,
+                    "question_text": question.text,
+                    "options": [
+                        {"value": answer.pk, "label": answer.text}
+                        for answer in question.answers.all()
+                    ],
                 }
                 for question in questions
             ]
@@ -296,23 +299,48 @@ class TestViewSet(viewsets.ModelViewSet):
     def submit(self, request, discipline_pk=None, pk=None):
         test = get_object_or_404(Test, pk=pk, discipline_id=discipline_pk)
         answers = request.data.get("answers", [])
-        if not isinstance(answers, list):
-            return Response({"error": "Answers must be a list."}, status=400)
 
-        score = 0
+        selected_options = {answer.get("question_id"): answer.get("selected_option") for answer in answers}
+        correct_options = Answer.objects.filter(question__test=test, is_correct=True).values_list("question_id", "pk")
+        score = sum(selected_options.get(question_id) == option_id for question_id, option_id in correct_options)
         total = test.questions.count()
-        for answer in answers:
-            question_id = answer.get("question_id")
-            selected_option = answer.get("selected_option")
-            question = test.questions.filter(pk=question_id).first()
-            if question and question.correct_option == selected_option:
-                score += 1
+        test.attempts.create(user=request.user, correct_count=score, question_count=total)
 
         return Response({
             "test": TestSerializer(test).data,
             "score": score,
             "total": total,
             "percentage": (score / total * 100) if total > 0 else 0
+        })
+
+    @action(detail=True, methods=["get"], permission_classes=[permissions.IsAuthenticated, IsTeacher | IsSuperuser])
+    def performance(self, request, discipline_pk=None, pk=None):
+        test = get_object_or_404(Test.objects.select_related("discipline"), pk=pk, discipline_id=discipline_pk)
+        if not request.user.is_superuser and test.discipline.teacher_id != request.user.pk:
+            raise PermissionDenied()
+
+        reviews = Q(
+            user__reviewlog__card__deck__discipline_id=discipline_pk,
+            user__reviewlog__reviewed_at__lte=F("submitted_at"),
+        )
+        attempts = test.attempts.select_related("user").annotate(
+            cards_reviewed=Count("user__reviewlog__card_id", filter=reviews, distinct=True),
+            review_count=Count("user__reviewlog", filter=reviews),
+        ).order_by("-submitted_at", "-pk")
+        return Response({
+            "test": TestSerializer(test).data,
+            "attempts": [
+                {
+                    "id": attempt.pk,
+                    "studentName": attempt.user.username,
+                    "submitted_at": attempt.submitted_at,
+                    "correct_count": attempt.correct_count,
+                    "question_count": attempt.question_count,
+                    "passed": attempt.passed,
+                    "flashcardStats": {"cardsReviewed": attempt.cards_reviewed, "reviewCount": attempt.review_count},
+                }
+                for attempt in attempts
+            ],
         })
 
 # instead we create decks here
