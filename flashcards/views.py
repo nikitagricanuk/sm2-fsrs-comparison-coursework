@@ -3,7 +3,7 @@ from datetime import time, datetime
 
 import pyotp
 from django.db import transaction
-from django.db.models import Count, Avg, F, Min, Q, Max, Prefetch
+from django.db.models import Count, Avg, F, Min, Q, Max
 from django.db.models.functions import Length
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -20,7 +20,7 @@ from rest_framework.response import Response
 from flashcards.filters import DeckFilter, FlashcardFilter, DisciplineFilter, GroupFilter, ProfileFilter, \
     ReviewLogFilter, TestFilter
 from flashcards.models import Answer, Deck, Flashcard, Discipline, Group, Profile, ReviewLog, Test, Question
-from flashcards.permissions import TOTP_TIMEOUT_KEY, TOTP_WINDOW_SECONDS, TotpRequired
+from flashcards.permissions import TotpRequired
 from flashcards.serialisers import DeckSerializer, FlashcardSerializer, DisciplineSerializer, ReviewSerializer, \
     GroupSerializer, ProfileSerializer, ReviewLogSerializer, TestSerializer, TestQuestionSerializer
 
@@ -46,7 +46,7 @@ class TeacherProfileViewSet(viewsets.ReadOnlyModelViewSet):
     filterset_class = ProfileFilter
 
     def get_permissions(self):
-        if self.action in ("list", "retrieve", "stats", "export"):
+        if self.action in ("list", "retrieve", "avatars"):
             return [IsAuthenticated()]
 
         return super().get_permissions()
@@ -115,7 +115,7 @@ class ProfileViewSet(viewsets.GenericViewSet):
         detail=False,
         methods=["put"],
         url_path=r"avatars/(?P<avatar_id>\d+)/use",
-        permission_classes=[permissions.IsAuthenticated],
+        permission_classes=[permissions.IsAuthenticated, TotpRequired],
     )
     def use_avatar(self, request, avatar_id):
         profile = request.user.profile
@@ -127,7 +127,7 @@ class ProfileViewSet(viewsets.GenericViewSet):
         detail=False,
         methods=["delete"],
         url_path=r"avatars/(?P<avatar_id>\d+)",
-        permission_classes=[permissions.IsAuthenticated],
+        permission_classes=[permissions.IsAuthenticated, TotpRequired],
     )
     def delete_avatar(self, request, avatar_id):
         photo = get_object_or_404(request.user.profile.avatars.all(), pk=avatar_id)
@@ -140,7 +140,7 @@ class ProfileViewSet(viewsets.GenericViewSet):
         detail=False,
         methods=["put"],
         url_path="update-avatar",
-        permission_classes=[permissions.IsAuthenticated],
+        permission_classes=[permissions.IsAuthenticated, TotpRequired],
     )
     def update_avatar(self, request):
         serializer = ProfileSerializer(data=request.data, partial=True)
@@ -186,7 +186,7 @@ class ProfileViewSet(viewsets.GenericViewSet):
             return Response({'status': 'ok'})
 
         request.session["totp_activated"] = False
-        return Response({'status': 'resticted'})
+        return Response({'status': 'restricted'})
 
 RATING_MAP = {
         "again": Rating.Again,
@@ -206,7 +206,7 @@ class FlashcardViewSet(viewsets.ModelViewSet):
     filterset_class = FlashcardFilter
 
     def get_permissions(self):
-        if self.action in ("list", "retrieve", "stats", "export"):
+        if self.action in ("list", "retrieve", "get_random"):
             return [IsAuthenticated()]
 
         return super().get_permissions()
@@ -282,10 +282,16 @@ class DeckViewSet(mixins.ListModelMixin,
                   viewsets.GenericViewSet):
     queryset = Deck.objects.all()
     serializer_class = DeckSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, TotpRequired]
 
     filter_backends = [DjangoFilterBackend]
     filterset_class = DeckFilter
+
+    def get_permissions(self):
+        if self.action in ("list", "stats", "by-discipline", "owners"):
+            return [IsAuthenticated()]
+
+        return super().get_permissions()
 
     @action(detail=True, methods=["get"], url_path="stats", permission_classes=[permissions.IsAuthenticated, IsTeacher | IsSuperuser])
     def deck_stats(self, request, pk=None):
@@ -321,9 +327,15 @@ class DeckViewSet(mixins.ListModelMixin,
 
 class TestViewSet(viewsets.ModelViewSet):
     serializer_class = TestSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, TotpRequired]
     filter_backends = [DjangoFilterBackend]
     filterset_class = TestFilter
+
+    def get_permissions(self):
+        if self.action in ("list", "get_questions", "performance"):
+            return [IsAuthenticated()]
+
+        return super().get_permissions()
 
     def get_queryset(self):
         discipline = get_object_or_404(Discipline, pk=self.kwargs["discipline_pk"])
@@ -358,7 +370,8 @@ class TestViewSet(viewsets.ModelViewSet):
         answers = request.data.get("answers", [])
 
         selected_options = {answer.get("question_id"): answer.get("selected_option") for answer in answers}
-        correct_options = Answer.objects.filter(question__test=test, is_correct=True).values_list("question_id", "pk")
+        correct_options = (Answer.objects.filter(question__test=test, is_correct=True)
+                           .values_list("question_id", "pk"))
         score = sum(selected_options.get(question_id) == option_id for question_id, option_id in correct_options)
         total = test.questions.count()
         test.attempts.create(user=request.user, correct_count=score, question_count=total)
@@ -416,11 +429,7 @@ class TestQuestionViewSet(viewsets.ModelViewSet):
         return test
 
     def get_queryset(self):
-        if getattr(self, "swagger_fake_view", False):
-            return Question.objects.none()
-        return self.get_test().questions.order_by("pk").prefetch_related(
-            Prefetch("answers", queryset=Answer.objects.order_by("pk"))
-        )
+        return self.get_test().questions.order_by("pk")
 
     def perform_create(self, serializer):
         serializer.save(test=self.get_test())
@@ -430,7 +439,13 @@ class DisciplineDeckViewSet(mixins.ListModelMixin,
                             mixins.CreateModelMixin,
                             viewsets.GenericViewSet):
     serializer_class = DeckSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, TotpRequired]
+
+    def get_permissions(self):
+        if self.action in ["list"]:
+            return [IsAuthenticated()]
+
+        return super().get_permissions()
 
     def get_queryset(self):
         discipline = get_object_or_404(Discipline, pk=self.kwargs["discipline_pk"])
@@ -440,20 +455,34 @@ class DisciplineDeckViewSet(mixins.ListModelMixin,
         discipline = get_object_or_404(Discipline, pk=self.kwargs["discipline_pk"])
         serializer.save(discipline=discipline)
 
+
 class DisciplineViewSet(viewsets.ModelViewSet):
     queryset = Discipline.objects.all()
     serializer_class = DisciplineSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, TotpRequired]
 
     filter_backends = [DjangoFilterBackend]
     filterset_class = DisciplineFilter
 
+    def get_permissions(self):
+        if self.action in ["list"]:
+            return [IsAuthenticated()]
+
+        return super().get_permissions()
+
     def perform_create(self, serializer):
             serializer.save(teacher=self.request.user)
+
 
 class GroupViewSet(viewsets.ModelViewSet):
     queryset = Group.objects.all()
     serializer_class = GroupSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, TotpRequired]
     filter_backends = [DjangoFilterBackend]
     filterset_class = GroupFilter
+
+    def get_permissions(self):
+        if self.action in ("list"):
+            return [IsAuthenticated()]
+
+        return super().get_permissions()

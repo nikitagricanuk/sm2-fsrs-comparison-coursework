@@ -81,7 +81,7 @@ class TestQuestionSerializer(serializers.ModelSerializer):
             "question_text": question.text,
             "options": [
                 {"id": answer.pk, "label": answer.text, "is_correct": answer.is_correct}
-                for answer in question.answers.all()
+                for answer in question.answers.order_by("pk")
             ],
         }
 
