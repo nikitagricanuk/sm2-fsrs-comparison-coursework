@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Original markup and script: git commit 8799320, same file path.
 
-import {onBeforeMount, ref, computed, watch} from 'vue'
+import {onBeforeMount, ref, computed} from 'vue'
 import {useRoute} from 'vue-router'
 import axios from 'axios'
 import useProfileStore from '@/stores/profileStore'
@@ -33,30 +33,18 @@ const selectedDeckId = ref<number | ''>('')
 const revealed = ref(false)
 const loading = ref(false)
 const saving = ref(false)
-const page = ref(1)
-const total = ref(0)
-const pageSize = 10
-
-const pageCount = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 
 async function fetchDecks() {
   loading.value = true
-  const r = await axios.get('/api/decks/', {
-    params: {page: page.value}
-  })
-  decks.value = r.data.results
-  total.value = r.data.count
+  const all: Deck[] = []
+  for (let page = 1; ; page += 1) {
+    const r = await axios.get('/api/decks/', { params: { page } })
+    all.push(...r.data.results)
+    if (!r.data.next) break
+  }
+  decks.value = all
   loading.value = false
 }
-
-function goTo(requestedPage: number) {
-  selectedDeckId.value = ''
-  page.value = requestedPage
-}
-
-watch(page, () => {
-  fetchDecks()
-})
 
 async function fetchCard(id: number) {
   loading.value = true
@@ -131,11 +119,6 @@ onBeforeMount(() => {
           <button class="btn btn--primary" type="button" :disabled="selectedDeckId === ''"
                   @click="openDeck(selectedDeckId)">Start studying
           </button>
-          <nav v-if="pageCount > 1" class="pager" aria-label="Pagination">
-            <button class="btn btn--sm" type="button" :disabled="page === 1" @click="goTo(page - 1)">Previous</button>
-            <button class="btn btn--sm" type="button" :disabled="page >= pageCount" @click="goTo(page + 1)">Next
-            </button>
-          </nav>
         </template>
       </section>
     </main>
