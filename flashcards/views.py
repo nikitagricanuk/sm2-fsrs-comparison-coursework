@@ -1,10 +1,13 @@
+import io
 import profile
 from datetime import time, datetime
 
 import pyotp
 from django.db import transaction
 from django.db.models import Count, Avg, F, Min, Q, Max
+from openpyxl import Workbook
 from django.db.models.functions import Length
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
@@ -235,6 +238,23 @@ class FlashcardViewSet(viewsets.ModelViewSet):
                 return Response(FlashcardSerializer(flashcard).data)
 
         return Response(status=204)
+
+    @action(detail=False, methods=["get"], url_path="export")
+    def export(self, request, deck_pk=None):
+        deck = get_object_or_404(Deck, pk=deck_pk)
+        queryset = deck.flashcards.order_by("-created_at")
+        queryset = self.filter_queryset(queryset)
+
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Flashcards"
+        ws.append(["ID", "Front", "Back", "Created At"])
+        for card in queryset.iterator():
+            ws.append([card.id, card.front, card.back, card.created_at.isoformat()])
+        buffer = io.BytesIO()
+        wb.save(buffer)
+        buffer.seek(0)
+        return FileResponse(buffer, as_attachment=True, filename=f"deck_{deck_pk}_flashcards.xlsx")
 
 class ReviewViewSet(viewsets.GenericViewSet):
     queryset = Flashcard.objects.all()

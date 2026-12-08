@@ -88,6 +88,19 @@ function clearFilters() {
   applyFilters()
 }
 
+async function exportCards() {
+  const r = await axios.get(`/api/decks/${deckId.value}/flashcards/export/`, {
+    params: appliedFilters.value,
+    responseType: 'blob'
+  })
+  const url = URL.createObjectURL(r.data)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `deck_${deckId.value}_flashcards.xlsx`
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
 const imageViewer = ref<{ src: string; caption: string } | null>(null)
 
 function openImage(src: string, caption: string) {
@@ -258,6 +271,7 @@ onBeforeMount(() => {
   <div class="filter-actions">
     <button class="btn btn--sm" type="button" @click="applyFilters">Apply filters</button>
     <button class="btn btn--sm" type="button" @click="clearFilters">Clear filters</button>
+    <button class="btn btn--sm" type="button" @click="exportCards">Export XLSX</button>
   </div>
     <div class="table-wrap">
       <table class="table">
