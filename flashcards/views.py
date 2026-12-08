@@ -210,7 +210,7 @@ class FlashcardViewSet(viewsets.ModelViewSet):
     filterset_class = FlashcardFilter
 
     def get_permissions(self):
-        if self.action in ("list", "retrieve", "get_random"):
+        if self.action in ("list", "retrieve", "get_random", "export"):
             return [IsAuthenticated()]
 
         return super().get_permissions()
