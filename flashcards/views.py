@@ -1,6 +1,6 @@
 import io
 import profile
-from datetime import time, datetime
+from datetime import time, datetime, timedelta
 
 import pyotp
 from django.db import transaction
@@ -170,7 +170,8 @@ class ProfileViewSet(viewsets.GenericViewSet):
 
         url = k.provisioning_uri(name=self.request.user.username, issuer_name="Система отмечания")
         return Response({
-            "url": url
+            "url": url,
+            "secret": self.request.user.profile.totp_key,
         })
 
     @action(detail=False, url_path="validate-totp", methods=["POST"])
@@ -185,7 +186,7 @@ class ProfileViewSet(viewsets.GenericViewSet):
 
         if k.verify(serializer.validated_data['key']):
             request.session["totp_activated"] = True
-            request.session['totp_timeout'] = datetime.now() + datetime.timedelta(seconds=30)
+            request.session['totp_timeout'] = (timezone.now() + timedelta(seconds=30)).timestamp()
             return Response({'status': 'ok'})
 
         request.session["totp_activated"] = False

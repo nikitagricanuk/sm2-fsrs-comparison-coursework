@@ -1,10 +1,11 @@
 <script setup lang="ts">
-  // Original markup and script: git commit 8799320, same file path.
   import axios from 'axios'
   import { ref } from 'vue'
   import useProfileStore from '@/stores/profileStore'
   import { storeToRefs } from 'pinia'
   import { RouterLink, useRoute, useRouter } from 'vue-router'
+  import BaseModal from './BaseModal.vue'
+  import QrcodeVue from 'qrcode.vue'
 
   const profileStore = useProfileStore()
   const route = useRoute()
@@ -12,6 +13,12 @@
   const totpCode = ref('')
   const totpMessage = ref('')
   const validatingTotp = ref(false)
+
+  const totpSetupOpen = ref(false)
+  const totpSetupUrl = ref('')
+  const totpSetupSecret = ref('')
+  const totpSetupError = ref('')
+  const loadingTotpSetup = ref(false)
 
   const {
     isAuthenticated,
@@ -38,6 +45,19 @@
       totpMessage.value = 'Invalid code. Try again.'
     }
     validatingTotp.value = false
+  }
+
+  async function openTotpSetup() {
+    totpSetupOpen.value = true
+    loadingTotpSetup.value = true
+    totpSetupError.value = ''
+    totpSetupUrl.value = ''
+    totpSetupSecret.value = ''
+
+    const r = await axios.post('/api/profile/refresh-totp/')
+    totpSetupUrl.value = r.data.url
+    totpSetupSecret.value = r.data.secret
+    loadingTotpSetup.value = false
   }
 </script>
 
@@ -87,6 +107,9 @@
           {{ validatingTotp ? 'Verifying…' : 'Verify code' }}
         </button>
         <p v-if="totpMessage" class="sidebar__otp-message" role="status">{{ totpMessage }}</p>
+        <button class="btn btn--link sidebar__otp-setup" type="button" @click="openTotpSetup">
+          Set up authenticator
+        </button>
       </form>
       <a href="/admin/" class="btn">Django admin</a>
       <RouterLink v-if="!isAuthenticated" to="/login" class="btn">Sign in</RouterLink>
@@ -108,4 +131,57 @@
     </div>
   </aside>
 
+  <BaseModal v-if="totpSetupOpen" @close="totpSetupOpen = false">
+    <template #title>Set up authenticator</template>
+
+    <p v-if="loadingTotpSetup" class="muted" role="status">Generating setup code…</p>
+    <p v-else-if="totpSetupError" class="muted" role="alert">{{ totpSetupError }}</p>
+    <template v-else>
+      <div class="totp-setup">
+        <QrcodeVue :value="totpSetupUrl" :size="180" level="M" render-as="svg" />
+      </div>
+      <p class="hint">
+        Scan this QR code with an authenticator app (Google Authenticator, 1Password, Aegis, …),
+        or enter the secret below manually.
+      </p>
+      <code class="totp-secret">{{ totpSetupSecret }}</code>
+      <p class="hint">
+        Then type the 6-digit code from the app into the Authenticator code field in the sidebar.
+        Opening this dialog generates a new secret and replaces any previously configured authenticator.
+      </p>
+    </template>
+
+    <template #footer>
+      <button class="btn" type="button" @click="totpSetupOpen = false">Close</button>
+    </template>
+  </BaseModal>
 </template>
+
+<style scoped>
+.sidebar__otp-setup {
+  align-self: flex-start;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.totp-setup {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0;
+  background: #FFFFFF;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+}
+
+.totp-secret {
+  font: 500 14px var(--mono);
+  letter-spacing: .08em;
+  text-align: center;
+  word-break: break-all;
+  padding: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  user-select: all;
+}
+</style>
