@@ -5,9 +5,11 @@ from flashcards.models import Answer, Deck, Group, Discipline, Flashcard, Profil
 
 
 class DeckSerializer(serializers.ModelSerializer):
+    discipline_name = serializers.CharField(source="discipline.name", read_only=True)
+
     class Meta:
         model = Deck
-        fields = ["id", "title", "description", "discipline", "created_at"]
+        fields = ["id", "title", "description", "discipline", "discipline_name", "created_at"]
         read_only_fields = ["discipline", "created_at"]
 
 class FlashcardSerializer(serializers.ModelSerializer):

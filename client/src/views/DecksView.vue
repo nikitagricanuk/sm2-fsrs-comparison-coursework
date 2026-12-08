@@ -25,6 +25,7 @@ interface Deck {
   title: string
   description: string
   discipline: number
+  discipline_name: string
   created_at: string
 }
 
@@ -83,8 +84,13 @@ const pages = computed(() => {
 })
 
 async function fetchDisciplines() {
-  const r = await axios.get('/api/disciplines/')
-  disciplines.value = r.data.results
+  const all: Discipline[] = []
+  for (let page = 1; ; page += 1) {
+    const r = await axios.get('/api/disciplines/', { params: { page } })
+    all.push(...r.data.results)
+    if (!r.data.next) break
+  }
+  disciplines.value = all
 }
 
 async function fetchDecks() {
@@ -259,7 +265,7 @@ onMounted(fetchOwners)
               <RouterLink :to="`/decks/${d.id}`" class="table__title">{{ d.title }}</RouterLink>
               <div class="table__desc">{{ d.description }}</div>
             </td>
-            <td>{{ disciplines.find(item => item.id === d.discipline)?.name ?? `Discipline #${d.discipline}` }}</td>
+            <td>{{ d.discipline_name }}</td>
             <td class="num muted">{{ new Date(d.created_at).toLocaleDateString() }}</td>
 
             <td class="table__actions">

@@ -46,8 +46,13 @@ const pageCount = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 
 async function fetchDisciplines() {
   loading.value = true
-  const r = await axios.get('/api/disciplines/')
-  disciplines.value = r.data.results
+  const all: Discipline[] = []
+  for (let page = 1; ; page += 1) {
+    const r = await axios.get('/api/disciplines/', { params: { page } })
+    all.push(...r.data.results)
+    if (!r.data.next) break
+  }
+  disciplines.value = all
   loading.value = false
 }
 
